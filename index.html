@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ijhub初中学习站</title>
+<link rel="icon" type="image/png" href="shared/new-icon.png">
+<link rel="stylesheet" href="shared/style.css">
+<link rel="stylesheet" href="shared/style2.css">
+<!-- 防白闪：首帧之前就把明暗定下来。色觉非 normal 时强制浅色，两者互斥 -->
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+
+<div id="app">
+  <div class="floating-toolbar">
+    <a class="rail-brand" href="index.html"><img src="shared/new-icon.png" alt=""><span>ijhub</span></a>
+    <button type="button" class="toggle-btn" id="toggleSidebar" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true"></button>
+  </div>
+
+  <h1>ijhub初中学习站</h1>
+
+  <div class="top-right-notice" id="domainNotice" role="region" aria-label="站点公告">
+    <div>
+      <strong>站点已升级为 ijhub！</strong><br>
+      新域名：<a href="https://ijhub.ccwu.cc" target="_blank">ijhub.ccwu.cc</a>
+    </div>
+    <button type="button" class="close-btn" id="closeNoticeBtn" aria-label="关闭公告"></button>
+  </div>
+
+  <div class="layout" id="layout">
+    <div class="side-rail">
+      <aside class="sidebar" id="sidebar" aria-label="学科导航"></aside>
+    </div>
+    <main class="content" id="main-content" tabindex="-1">
+      <p class="sr-only" id="srStatus" role="status" aria-live="polite"></p>
+      <div id="content"></div>
+    </main>
+  </div>
+
+  <div class="site-footer">
+    <a href="https://github.com/zhangzhangfish1127/ijhub" target="_blank" rel="noopener noreferrer">github</a> • zhangzhangfish
+  </div>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+
+<!-- 通用说明弹窗 -->
+<div class="modal-overlay" id="infoModal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="infoTitle" aria-describedby="infoContent">
+    <h3 class="modal-title" id="infoTitle">提示</h3>
+    <div class="modal-content" id="infoContent"></div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn cancel" id="infoCancel">取消</button>
+      <button type="button" class="modal-btn confirm" id="infoConfirm">继续进入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导出说明弹窗 -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <h3 class="modal-title" id="exportTitle">导出本地备份</h3>
+    <div class="modal-content" id="exportContent">
+      即将下载一个经过系统底层加密保护的 <strong>.log</strong> 备份文件。<br><br>
+      该文件使用了服务器中隐藏的密钥进行加密，<strong>任何人无法通过修改该文件内的数据来作弊</strong>。请妥善保管，可在其他设备上导入以恢复进度。
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="modal-btn cancel" id="exportCancel">取消</button>
+      <button type="button" class="modal-btn confirm" id="exportConfirm">立即下载</button>
+    </div>
+  </div>
+</div>
+
+<input accept=".log" id="importFileInput" type="file" style="display:none" aria-hidden="true" tabindex="-1">
+
+<script src="shared/common.js"></script>
+<script src="shared/labs.js"></script>
+<script src="shared/common2.js"></script>
+<script>
+(function(){
+  if (window.App) App.injectTopbar();
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* === 图标：换成内联 SVG 线稿，随主题自动变色 === */
+  (function paintIcons(){
+    var t = $('toggleSidebar');
+    if (t) t.innerHTML = IJIcon.svg('panel', 20);
+    var c = $('closeNoticeBtn');
+    if (c) c.innerHTML = IJIcon.svg('close', 16);
+  })();
+
+  /* === 主题（色觉）：与明暗互斥，明暗由 common2.js 的 IJMode 负责 === */
+  function updateAppTheme() {
+    var theme = localStorage.getItem('colorTheme') || 'normal';
+    var app = $('app');
+    if (app) app.setAttribute('data-theme', theme);
+    document.body.classList.toggle('theme-mono', theme === 'achromatopsia');
+    if (window.IJMode) IJMode.apply();
+  }
+  updateAppTheme();
+  window.addEventListener('themechange', updateAppTheme);
+
+  /* === 右上角域名提示 === */
+  (function(){
+    var lastClosed = localStorage.getItem('domainPopupClosed');
+    var now = new Date().getTime();
+    if (!lastClosed || (now - parseInt(lastClosed)) > 7 * 24 * 3600 * 1000) {
+      var notice = $('domainNotice');
+      if (notice) notice.style.display = 'flex';
+    }
+  })();
+  $('closeNoticeBtn').onclick = function() {
+    $('domainNotice').style.display = 'none';
+    localStorage.setItem('domainPopupClosed', new Date().getTime());
+  };
+
+  /* === 弹窗：焦点陷阱 + Esc + 关闭后焦点归位 === */
+  var lastFocused = null;
+  function trapFocus(box, e) {
+    var f = box.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  function openModal(box) {
+    lastFocused = document.activeElement;
+    box.classList.add('show');
+    var btn = box.querySelector('.modal-btn.confirm') || box.querySelector('button');
+    if (btn) btn.focus();
+  }
+  function closeModal(box) {
+    box.classList.remove('show');
+    if (lastFocused && lastFocused.focus) lastFocused.focus();
+    lastFocused = null;
+  }
+  document.addEventListener('keydown', function(e){
+    var box = document.querySelector('.modal-overlay.show');
+    if (!box) return;
+    if (e.key === 'Escape') { closeModal(box); return; }
+    if (e.key === 'Tab') trapFocus(box.querySelector('.modal-box'), e);
+  });
+
+  /* === 简介拦截 === */
+  var infoModal = $('infoModal');
+  var pendingUrl = '';
+  var pendingId = '';
+
+  $('infoCancel').onclick = function() { closeModal(infoModal); };
+
+  function handleCardClick(card, isExercise) {
+    var title = card.querySelector('h3').textContent;
+    var url = card.getAttribute('href');
+    var dataId = card.dataset.id || '';
+    var key = 'ijhub_intro_' + (isExercise ? 'ex' : 'lab');
+
+    pendingUrl = url;
+    pendingId = dataId;
+
+    if (localStorage.getItem(key) === 'true') { goToPending(); return; }
+
+    $('infoTitle').textContent = isExercise ? '习题系统简介' : 'ijhub 实验简介';
+    var contentHtml = '';
+    if (isExercise) {
+      contentHtml = '<strong>欢迎来到 ijhub 习题系统！</strong><br><br>本项目提供涵盖初中全科的交互式练习题库。支持实时批改、步骤解析与进度本地化保存。<br><br>您即将进入：<strong>【' + title + '】</strong>';
+    } else {
+      contentHtml = '<strong>ijhub 初中全科动态学堂</strong> 是一个专注初中科学可视化的在线交互平台。<br><br>所有实验均采用纯前端 Canvas 物理引擎渲染，支持参数实时调节。<br><br>您即将打开实验：<strong>【' + title + '】</strong>';
+    }
+    $('infoContent').innerHTML = contentHtml;
+    openModal(infoModal);
+
+    $('infoConfirm').onclick = function() {
+      localStorage.setItem(key, 'true');
+      closeModal(infoModal);
+      goToPending();
+    };
+  }
+
+  function goToPending() {
+    sessionStorage.setItem('homeScrollY', window.scrollY);
+    if (pendingId) recordView(pendingId);
+    if (pendingUrl && pendingUrl !== '#') window.location.href = pendingUrl;
+  }
+
+  /* === 本地导出 / 导入 === */
+  var exportModal = $('exportModal');
+  $('exportCancel').onclick = function() { closeModal(exportModal); };
+
+  $('exportConfirm').onclick = async function() {
+    this.textContent = '处理中…'; this.disabled = true;
+    try {
+      var miniData = getLocalMiniData();
+      var res = await fetch('/api/sync?action=encrypt', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: JSON.stringify(miniData) })
+      });
+      var json = await res.json();
+      if (!res.ok) throw new Error('加密失败');
+
+      var logText = 'ijhub 做题记录导出\n导出时间：' + new Date().toLocaleString() + '\n\n';
+      var hasData = false;
+      for (var shortKey in miniData) {
+        hasData = true;
+        var fullName = LONG_KEYS[shortKey] || shortKey;
+        var displayName = NAME_MAP[fullName] || (fullName + ' 习题');
+        logText += '【' + displayName + '】\n';
+        var recs = miniData[shortKey];
+        if (Object.keys(recs).length === 0) logText += '  (暂无记录)\n';
+        else for (var id in recs) if (recs.hasOwnProperty(id)) logText += '  题目ID ' + id + ': ' + (recs[id] ? '已答对 [√]' : '答错了 [×]') + '\n';
+        logText += '\n';
+      }
+      if (!hasData) logText += '暂无任何做题记录。\n';
+      logText += '\n' + json.data + '\n';
+
+      var blob = new Blob([logText], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.download = 'ijhub_records_' + new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12) + '.log';
+      a.href = url; a.click();
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      closeModal(exportModal);
+      IJToast.show('备份已开始下载');
+    } catch (err) {
+      IJToast.show('导出失败：' + err.message, 3600);
+    } finally {
+      this.textContent = '立即下载'; this.disabled = false;
+    }
+  };
+
+  $('importFileInput').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = async function(evt) {
+      var content = evt.target.result;
+      try {
+        var lines = content.split('\n');
+        var validCipher = '';
+        for (var i = lines.length - 1; i >= 0; i--) {
+          var l = lines[i].trim();
+          if (l.length > 0 && l.indexOf('|') !== -1) { validCipher = l; break; }
+        }
+        if (!validCipher) throw new Error('未找到有效的校验代码。');
+
+        var res = await fetch('/api/sync?action=decrypt', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: validCipher })
+        });
+        var json = await res.json();
+        if (!res.ok) throw new Error('文件校验失败或已被篡改');
+
+        var miniData = JSON.parse(json.data);
+        var count = mergeData(miniData);
+        IJToast.show('导入成功！已恢复 ' + count + ' 个科目的记录', 3000);
+        setTimeout(function(){ location.reload(); }, 900);
+      } catch (err) { IJToast.show('导入被拒绝：' + err.message, 4000); }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  /* === 存储键映射 === */
+  var SHORT_KEYS = { 'optic': 'op', 'mechanics': 'me', 'chemistry': 'ch', 'math': 'ma', 'biology': 'bi', 'geography': 'ge', 'chinese': 'cn', 'english': 'en', 'history': 'hi', 'politics': 'po' };
+  var LONG_KEYS = { 'op': 'optic', 'me': 'mechanics', 'ch': 'chemistry', 'ma': 'math', 'bi': 'biology', 'ge': 'geography', 'cn': 'chinese', 'en': 'english', 'hi': 'history', 'po': 'politics' };
+  var NAME_MAP = { 'optic': '光学习题', 'mechanics': '力学习题', 'chemistry': '化学习题', 'math': '数学题库', 'biology': '生物题库', 'geography': '地理题库', 'chinese': '语文题库', 'english': '英语题库', 'history': '历史题库', 'politics': '道法题库' };
+
+  function getLocalMiniData() {
+    var miniData = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.endsWith('_records')) {
+        var subject = k.replace('_records', '');
+        try { miniData[SHORT_KEYS[subject] || subject] = JSON.parse(localStorage.getItem(k)); } catch(err){}
+      }
+    }
+    return miniData;
+  }
+
+  function mergeData(miniData) {
+    var importedSubjects = 0;
+    for (var shortKey in miniData) {
+      if (miniData.hasOwnProperty(shortKey)) {
+        var fullName = LONG_KEYS[shortKey] || shortKey;
+        var storageKey = fullName + '_records';
+        var existing = {};
+        try { existing = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch(err){}
+        var incoming = miniData[shortKey];
+        for (var qid in incoming) {
+          if (incoming.hasOwnProperty(qid)) {
+            if (existing[qid] === true || incoming[qid] === true) existing[qid] = true;
+            else existing[qid] = false;
+          }
+        }
+        localStorage.setItem(storageKey, JSON.stringify(existing));
+        importedSubjects++;
+      }
+    }
+    return importedSubjects;
+  }
+
+  /* === 主体 === */
+  var LABS = window.LABS_DATA || [];
+  var sidebar = $('sidebar');
+  var content = $('content');
+  var toggleSidebar = $('toggleSidebar');
+  var drawerMask = $('drawerMask');
+  var srStatus = $('srStatus');
+  var filter = 'all';
+  var observer = null;
+  var manualClosed = {};
+  var spyArmed = false;
+  var nav = null;
+
+  /* 侧栏由 IJNav 渲染，分组数据在 common2.js 的 window.IJ_NAV */
+  nav = IJNav.render({
+    container: sidebar,
+    labs: LABS,
+    onFilter: function (f) {
+      filter = f;
+      applyFilter();
+      if (isNarrow()) setDrawer(false);
+    }
+  });
+
+  /* 记录「用户手动收起」的组，滚动高亮时不擅自打开 */
+  sidebar.addEventListener('click', function (e) {
+    var head = e.target.closest ? e.target.closest('.acc-head') : null;
+    if (!head) return;
+    var acc = head.closest('.acc');
+    manualClosed[acc.dataset.group] = head.getAttribute('aria-expanded') !== 'true';
+  });
+
+  function renderContent() {
+    var NAV = window.IJ_NAV;
+    var order = NAV.groups[0].ids.concat(NAV.groups[1].ids, NAV.groups[2].ids);
+    var sorted = [];
+    order.forEach(function (id) {
+      var cat = LABS.filter(function (c) { return c.id === id; })[0];
+      if (cat) sorted.push(cat);
+    });
+
+    var html = '';
+    sorted.forEach(function (cat) {
+      html += '<div class="category" data-cat="' + cat.id + '" id="cat-' + cat.id + '">';
+      if (cat.id === 'exercises') {
+        html += '  <h2>' + cat.name + ' ';
+        html += '    <button type="button" id="exportAllRecordsBtn" class="data-action-btn">' + IJIcon.svg('download', 14) + '<span>导出记录</span></button>';
+        html += '    <button type="button" id="importRecordsBtn" class="data-action-btn">' + IJIcon.svg('upload', 14) + '<span>导入记录</span></button>';
+        html += '  </h2>';
+      } else {
+        html += '  <h2>' + cat.name + '</h2>';
+      }
+      html += '  <div class="cards">';
+      cat.items.forEach(function (item) {
+        var isWip = !item.done;
+        var cardClass = isWip ? 'card search-item wip' : 'card search-item';
+        var href = isWip ? '#' : item.url;
+        var dataIdAttr = (item.id && !isWip) ? ' data-id="' + item.id + '"' : '';
+        html += '<a class="' + cardClass + '" data-title="' + item.title + '"' + dataIdAttr + ' href="' + href + '">';
+        html += '  <h3>' + item.title + (isWip ? '<span class="sr-only">（制作中，暂未开放）</span>' : '') + '</h3><p>' + item.desc + '</p></a>';
+      });
+      html += '  </div></div>';
+    });
+    content.innerHTML = html;
+  }
+
+  renderContent();
+  applyFilter();
+
+  /* === 窄屏抽屉 === */
+  var mq = window.matchMedia('(max-width: 820px)');
+  function isNarrow() { return mq.matches; }
+
+  function setDrawer(open) {
+    document.body.classList.toggle('drawer-open', !!open);
+    toggleSidebar.setAttribute('aria-expanded', isNarrow() ? (open ? 'true' : 'false') : 'true');
+  }
+
+  drawerMask.addEventListener('click', function() { setDrawer(false); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) setDrawer(false);
+  });
+
+  function onMqChange() {
+    setDrawer(false);
+    if (isNarrow()) setSidebarHidden(false, false);
+    else setSidebarHidden(localStorage.getItem('ijhub_sidebar_hidden') === '1', false);
+  }
+  if (mq.addEventListener) mq.addEventListener('change', onMqChange);
+  else if (mq.addListener) mq.addListener(onMqChange);
+
+  function setSidebarHidden(hidden, remember) {
+    document.body.classList.toggle('side-hidden', !!hidden);
+    toggleSidebar.setAttribute('aria-expanded', (isNarrow() || !hidden) ? 'true' : 'false');
+    toggleSidebar.setAttribute('aria-label', hidden ? '展开侧边栏' : '收起侧边栏');
+    if (remember) {
+      try { localStorage.setItem('ijhub_sidebar_hidden', hidden ? '1' : '0'); } catch (e) {}
+    }
+  }
+  if (!isNarrow() && localStorage.getItem('ijhub_sidebar_hidden') === '1') setSidebarHidden(true, false);
+
+  toggleSidebar.addEventListener('click', function() {
+    if (isNarrow()) { setDrawer(!document.body.classList.contains('drawer-open')); return; }
+    setSidebarHidden(!document.body.classList.contains('side-hidden'), true);
+    if (filter === 'all') initScrollSpy();
+  });
+
+  content.addEventListener('click', function(e) {
+    var target = e.target;
+
+    if (target.closest && target.closest('#exportAllRecordsBtn')) {
+      e.preventDefault();
+      if (!localStorage.getItem('ijhub_intro_export')) {
+        openModal(exportModal);
+        localStorage.setItem('ijhub_intro_export', 'true');
+      } else {
+        $('exportConfirm').onclick();
+      }
+      return;
+    }
+    if (target.closest && target.closest('#importRecordsBtn')) {
+      e.preventDefault(); $('importFileInput').click(); return;
+    }
+
+    var wipCard = target.closest('.card.wip');
+    if (wipCard) { e.preventDefault(); IJToast.show('该内容正在紧张制作中，敬请期待！'); return; }
+
+    var card = target.closest('.card[data-id]');
+    if (card) {
+      e.preventDefault();
+      var isExercise = card.closest('.category').dataset.cat === 'exercises';
+      handleCardClick(card, isExercise);
+    }
+  });
+
+  function getRecent() { try { return JSON.parse(localStorage.getItem('recent') || '[]'); } catch (e) { return []; } }
+  function recordView(id) {
+    if (!id) return;
+    var r = getRecent().filter(function (x) { return x !== id; });
+    r.unshift(id);
+    if (r.length > 6) r = r.slice(0, 6);
+    localStorage.setItem('recent', JSON.stringify(r));
+  }
+
+  function applyFilter() {
+    var cats = content.querySelectorAll('.category');
+    var rw = document.getElementById('recentWrap');
+    var existingPlaceholder = document.getElementById('placeholderWrap');
+    if (existingPlaceholder) existingPlaceholder.remove();
+    if (observer) { observer.disconnect(); observer = null; }
+
+    if (filter === 'all') {
+      cats.forEach(function (c) { c.style.display = ''; });
+      if (rw) rw.remove();
+      announce('已显示全部实验');
+      initScrollSpy(); return;
+    }
+    if (filter === 'recent') {
+      cats.forEach(function (c) { c.style.display = 'none'; });
+      if (rw) rw.remove();
+      rw = document.createElement('div'); rw.id = 'recentWrap'; rw.className = 'category';
+      var h2 = document.createElement('h2'); h2.textContent = '最近查看'; rw.appendChild(h2);
+      var ids = getRecent(); var found = [];
+      ids.forEach(function (id) {
+        var el = content.querySelector('.card[data-id="' + id + '"]');
+        if (el) found.push(el);
+      });
+      if (found.length === 0) {
+        var empty = document.createElement('div');
+        empty.style.cssText = 'text-align:center;color:var(--muted);padding:40px 0;font-size:14px';
+        empty.textContent = '还没有查看记录，赶快去做一个实验吧';
+        rw.appendChild(empty);
+        announce('最近查看：暂无记录');
+      } else {
+        var box = document.createElement('div'); box.className = 'cards';
+        found.forEach(function (orig) { box.appendChild(orig.cloneNode(true)); });
+        rw.appendChild(box);
+        announce('最近查看：共 ' + found.length + ' 个实验');
+      }
+      content.appendChild(rw); return;
+    }
+    var shown = 0;
+    cats.forEach(function (c) {
+      var on = (c.dataset.cat === filter);
+      c.style.display = on ? '' : 'none';
+      if (on) shown += c.querySelectorAll('.card').length;
+    });
+    if (rw) rw.remove();
+    announce('已筛选，共 ' + shown + ' 个卡片');
+  }
+
+  /* 屏幕阅读器播报 */
+  function announce(msg) {
+    if (srStatus) srStatus.textContent = msg;
+  }
+
+  function initScrollSpy() {
+    if (document.body.classList.contains('side-hidden')) return;
+    if (observer) observer.disconnect();
+    var cats = content.querySelectorAll('.category');
+    observer = new IntersectionObserver(function(entries) {
+      if (filter !== 'all' || !spyArmed) return;
+      entries.forEach(function(entry) {
+        if (!entry.isIntersecting) return;
+        var catId = entry.target.dataset.cat;
+        var item = sidebar.querySelector('.sidebar-item[data-filter="' + catId + '"]');
+        if (!item) return;
+        var acc = item.closest ? item.closest('.acc') : null;
+        if (acc && !acc.classList.contains('open')) {
+          if (manualClosed[acc.dataset.group]) return;
+          nav.activate(catId);
+        } else {
+          var all = sidebar.querySelectorAll('.sidebar-item');
+          for (var n = 0; n < all.length; n++) all[n].classList.remove('active');
+          item.classList.add('active');
+          if (item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }, { root: null, rootMargin: '-100px 0px -60% 0px', threshold: 0 });
+    cats.forEach(function(cat) { observer.observe(cat); });
+  }
+
+  window.addEventListener('scroll', function() { spyArmed = true; }, { passive: true });
+
+  var rzTimer = null;
+  window.addEventListener('resize', function() {
+    if (rzTimer) clearTimeout(rzTimer);
+    rzTimer = setTimeout(function() { if (nav) nav.reflowAll(); }, 160);
+  });
+
+  /* 版本徽标：主页走总版本号 */
+  IJVersion.render({ total: '2.2.6' });
+
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('load', function() {
+    var savedY = sessionStorage.getItem('homeScrollY');
+    if (savedY) setTimeout(function() { window.scrollTo(0, parseInt(savedY, 10)); }, 100);
+    if (nav) nav.reflowAll();
+  });
+})();
+</script>
+</body>
+</html>
