@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大气压（托里拆利实验） · ijhub 初中学习站</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td { white-space: nowrap; }
+  .case-table td:first-child { width: 34px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; }
+  .case-table td:nth-child(3) { font-size: 12px; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>大气压 · 托里拆利实验</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>托里拆利实验的三种情况</caption>
+    <thead><tr><th scope="col">情况</th><th scope="col">操作</th><th scope="col">现象</th></tr></thead>
+    <tbody>
+      <tr data-case="std" class="active"><td>1</td><td>竖直放置</td><td>液柱高 760 mmHg</td></tr>
+      <tr data-case="tilt"><td>2</td><td>把玻璃管倾斜</td><td>液柱变长，竖直高度不变</td></tr>
+      <tr data-case="hole"><td>3</td><td>管顶开个小孔</td><td>液柱全部落回槽中</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>外界大气压 = <span class="val" id="pVal">760</span> mmHg
+    <input type="range" id="pRange" min="500" max="800" value="760" step="5"
+           aria-label="外界大气压，单位毫米汞柱">
+  </label>
+
+  <label>玻璃管倾斜角 θ = <span class="val" id="tiltVal">0</span> °
+    <input type="range" id="tiltRange" min="-26" max="26" value="0" step="1"
+           aria-label="玻璃管倾斜角度，单位度">
+  </label>
+
+  <label for="liqSel" class="sub" style="margin-top:10px">管内液体</label>
+  <select id="liqSel">
+    <option value="hg" selected>水银（13.6 g/cm³）</option>
+    <option value="water">水（1.0 g/cm³）</option>
+  </select>
+
+  <div class="row" style="margin-top:10px">
+    <input type="checkbox" id="showRuler" checked>
+    <label for="showRuler" style="margin:0">显示刻度尺</label>
+  </div>
+
+  <div class="btn-row" style="margin-top:10px">
+    <button id="holeBtn" type="button"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary" type="button"></button>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img"
+            aria-label="托里拆利实验：装满水银的玻璃管倒插在水银槽中，管内水银柱高度随外界大气压变化"></canvas>
+    <p id="srAlt" class="sr-only">托里拆利实验演示。外界大气压 760 毫米汞柱，管内水银柱高 760 毫米。</p>
+    <div class="legend">
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#8e9aa6;margin-right:5px;vertical-align:middle"></i>水银</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#2980b9;margin-right:5px;vertical-align:middle"></i>大气压</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#e74c3c;margin-right:5px;vertical-align:middle"></i>液柱竖直高度 h</span>
+    </div>
+    <div class="hint">拖动倾斜角：管内液柱变长了，但竖直高度纹丝不动</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  document.getElementById('backLink').innerHTML =
+    IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+  var holeBtn = document.getElementById('holeBtn');
+  var resetBtn = document.getElementById('resetBtn');
+
+  var pMmHg = 760;
+  var tiltDeg = 0;
+  var liq = 'hg';
+  var hole = false;
+  var showRuler = true;
+
+  var LIQ = {
+    hg:    { name: '水银', rho: 13600, color: '#8e9aa6', dark: '#5b6670', mmPerUnit: 1 },
+    water: { name: '水',   rho: 1000,  color: '#6fb4e0', dark: '#2f6f96', mmPerUnit: 13.6 }
+  };
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function isDark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* 当前液柱的竖直高度（mm 该液体） */
+  function columnMm() {
+    if (hole) return 0;
+    var info = LIQ[liq];
+    /* 同一大气压能支撑的液柱高度与密度成反比 */
+    return pMmHg * (LIQ.hg.rho / info.rho);
+  }
+
+  function paintBtns() {
+    holeBtn.innerHTML = IJIcon.svg(hole ? 'reset' : 'arrow-down', 14) +
+      '<span data-label>' + (hole ? '堵上小孔' : '在管顶开个小孔') + '</span>';
+    resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span data-label>重置</span>';
+  }
+
+  function draw() {
+    fit();
+    ctx.clearRect(0, 0, W, H);
+    var P = IJP.all();
+    var info = LIQ[liq];
+    var rad = tiltDeg * Math.PI / 180;
+
+    var dishCx = W * 0.44;
+    var dishW = Math.min(360, W * 0.44);
+    var dishH = 66;
+    var dishBottom = H * 0.90;
+    var dishTop = dishBottom - dishH;
+    var mercurySurfaceY = dishTop + 24;
+
+    var tubeW = Math.max(20, Math.min(28, W * 0.032));
+    var tubeBottom = mercurySurfaceY + 34;      /* 管口插在液面以下 */
+    var tubeLenMm = 1050;                       /* 管长按 1050mm 画，留出真空段 */
+    var scale = (H * 0.60) / 820;               /* px / mm */
+
+    var colMm = columnMm();
+    var colPx = colMm * scale;
+
+    /* 管内液面（水平）：从槽液面往上量竖直高度 */
+    var surfY = mercurySurfaceY - colPx;
+
+    /* 水模式：10.3m 画不下，用断轴 */
+    /* 水银 760mm 必须完整画出来，只有换成水（10.3m）才断轴 */
+    var needBreak = colPx > (H * 0.62);
+    var drawColPx = needBreak ? H * 0.52 : colPx;
+
+    /* ---- 水银槽 ---- */
+    ctx.save();
+    ctx.strokeStyle = P.glass;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(dishCx - dishW / 2, dishTop);
+    ctx.lineTo(dishCx - dishW / 2, dishBottom);
+    ctx.lineTo(dishCx + dishW / 2, dishBottom);
+    ctx.lineTo(dishCx + dishW / 2, dishTop);
+    ctx.stroke();
+
+    var dishGrad = ctx.createLinearGradient(0, mercurySurfaceY, 0, dishBottom);
+    if (gray()) { dishGrad.addColorStop(0, '#c9c9c9'); dishGrad.addColorStop(1, '#6e6e6e'); }
+    else { dishGrad.addColorStop(0, info.color); dishGrad.addColorStop(1, info.dark); }
+    ctx.fillStyle = dishGrad;
+    ctx.fillRect(dishCx - dishW / 2 + 2, mercurySurfaceY,
+                 dishW - 4, dishBottom - mercurySurfaceY - 2);
+    ctx.restore();
+
+    /* ---- 玻璃管 + 管内液体 ---- */
+    /* 管口中心固定，绕它旋转 */
+    var tubeX = dishCx;
+    var tubeOpenY = tubeBottom;
+
+    /* 管内液体：水平液面以下的部分，裁剪进管里。
+       注意 ctx.save/restore 只用于临时改变换，clip 必须在 restore 之后
+       基于已经落到设备坐标的路径执行，否则嵌套会错位。 */
+    var gapY = 0, gapH = 0, breakTop = 0, breakBot = 0;
+
+    if (colMm > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.save();
+      ctx.translate(tubeX, tubeOpenY);
+      ctx.rotate(rad);
+      ctx.rect(-tubeW / 2, -tubeLenMm * scale, tubeW, tubeLenMm * scale);
+      ctx.restore();
+      ctx.clip();
+
+      var cg = ctx.createLinearGradient(0, mercurySurfaceY - drawColPx, 0, mercurySurfaceY);
+      if (gray()) { cg.addColorStop(0, '#b6b6b6'); cg.addColorStop(1, '#5b5b5b'); }
+      else { cg.addColorStop(0, info.color); cg.addColorStop(1, info.dark); }
+      ctx.fillStyle = cg;
+
+      if (needBreak) {
+        breakTop = mercurySurfaceY - drawColPx;
+        breakBot = mercurySurfaceY;
+        gapY = (breakTop + breakBot) / 2;
+        gapH = 48;
+        ctx.fillRect(-W, breakTop, W * 3, (gapY - gapH / 2) - breakTop);
+        ctx.fillRect(-W, gapY + gapH / 2, W * 3, breakBot - (gapY + gapH / 2));
+      } else {
+        ctx.fillRect(-W, surfY, W * 3, mercurySurfaceY - surfY);
+      }
+      ctx.restore();
+
+      /* 断轴：用背景色盖住中段再画两道斜杠 */
+      if (needBreak) {
+        ctx.save();
+        ctx.fillStyle = isDark() ? '#18212f' : '#ffffff';
+        ctx.fillRect(tubeX - tubeW * 1.2, gapY - gapH / 2, tubeW * 2.4, gapH);
+        ctx.strokeStyle = isDark() ? 'rgba(232,238,247,0.85)' : 'rgba(90,110,130,0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(tubeX - tubeW * 1.2, gapY - gapH / 2 + 14);
+        ctx.lineTo(tubeX + tubeW * 1.2, gapY - gapH / 2 - 6);
+        ctx.moveTo(tubeX - tubeW * 1.2, gapY + gapH / 2 + 14);
+        ctx.lineTo(tubeX + tubeW * 1.2, gapY + gapH / 2 - 6);
+        ctx.stroke();
+        ctx.fillStyle = P.ink2;
+        ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('省略 ' + ((colMm - drawColPx / scale) / 1000).toFixed(1) + ' m',
+                     tubeX + tubeW * 1.5, gapY);
+        ctx.restore();
+      }
+    }
+
+    /* 管壁轮廓 */
+    ctx.save();
+    ctx.translate(tubeX, tubeOpenY);
+    ctx.rotate(rad);
+    ctx.strokeStyle = isDark() ? 'rgba(232,238,247,0.75)' : 'rgba(90,110,130,0.75)';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-tubeW / 2, 0);
+    ctx.lineTo(-tubeW / 2, -tubeLenMm * scale);
+    ctx.lineTo(tubeW / 2, -tubeLenMm * scale);
+    ctx.lineTo(tubeW / 2, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 真空标注：管太细，标到管外右侧并加引线 ---- */
+    if (colMm > 0.5 && !needBreak) {
+      var tubeTopY = tubeOpenY - tubeLenMm * scale * Math.cos(rad);
+      if (surfY - tubeTopY > 26) {
+        ctx.save();
+        ctx.fillStyle = P.muted;
+        ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        var vacMid = (surfY + tubeTopY) / 2;
+        var vacX = tubeX + Math.abs(tubeLenMm * scale * Math.sin(rad)) + tubeW + 26;
+        ctx.beginPath();
+        ctx.strokeStyle = P.muted;
+        ctx.lineWidth = 1;
+        ctx.moveTo(tubeX + tubeW / 2 + 2, vacMid);
+        ctx.lineTo(vacX - 4, vacMid);
+        ctx.stroke();
+        ctx.fillText('真空', vacX, vacMid);
+        ctx.restore();
+      }
+    }
+
+    /* ---- 刻度尺 ---- */
+    if (showRuler) {
+      var rulerX = dishCx + dishW / 2 + 46;
+      ctx.save();
+      ctx.strokeStyle = P.axis;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(rulerX, mercurySurfaceY);
+      ctx.lineTo(rulerX, mercurySurfaceY - 800 * scale);
+      ctx.stroke();
+
+      ctx.fillStyle = P.ink2;
+      ctx.font = '11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (var mm = 0; mm <= 800; mm += 100) {
+        var ry = mercurySurfaceY - mm * scale;
+        ctx.beginPath();
+        ctx.moveTo(rulerX, ry);
+        ctx.lineTo(rulerX + 8, ry);
+        ctx.stroke();
+        ctx.fillText(mm, rulerX + 12, ry);
+      }
+      ctx.fillStyle = P.ink;
+      ctx.font = '600 11px system-ui,-apple-system,sans-serif';
+      ctx.fillText('mm', rulerX + 12, mercurySurfaceY - 800 * scale - 14);
+
+      /* 当前液面指示 */
+      if (colMm > 0.5 && !needBreak) {
+        ctx.strokeStyle = gray() ? '#000000' : '#e74c3c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(rulerX - 14, surfY);
+        ctx.lineTo(rulerX + 2, surfY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* ---- 竖直高度标注 h ---- */
+    if (colMm > 0.5 && !needBreak) {
+      ctx.save();
+      ctx.strokeStyle = gray() ? '#000000' : '#e74c3c';
+      ctx.lineWidth = 1.6;
+      var hx = dishCx - dishW / 2 - 34;
+      ctx.beginPath();
+      ctx.moveTo(hx, mercurySurfaceY);
+      ctx.lineTo(hx, surfY);
+      ctx.moveTo(hx - 5, mercurySurfaceY); ctx.lineTo(hx + 5, mercurySurfaceY);
+      ctx.moveTo(hx - 5, surfY); ctx.lineTo(hx + 5, surfY);
+      ctx.stroke();
+      ctx.fillStyle = gray() ? '#000000' : '#e74c3c';
+      ctx.font = '700 13px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('h', hx - 8, (mercurySurfaceY + surfY) / 2);
+      ctx.restore();
+    }
+
+    /* ---- 大气压：向下压在槽内液面上 ---- */
+    ctx.save();
+    var arrowX = dishCx + dishW / 2 - 26;
+    var arrowTop = dishTop - 46;
+    var blue = gray() ? '#000000' : '#2980b9';
+    ctx.strokeStyle = blue;
+    ctx.fillStyle = blue;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(arrowX, arrowTop);
+    ctx.lineTo(arrowX, mercurySurfaceY - 6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(arrowX, mercurySurfaceY - 2);
+    ctx.lineTo(arrowX - 7, mercurySurfaceY - 14);
+    ctx.lineTo(arrowX + 7, mercurySurfaceY - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('大气压', arrowX, arrowTop - 4);
+    ctx.restore();
+
+    /* ---- 开孔提示 ---- */
+    if (hole) {
+      ctx.save();
+      ctx.fillStyle = gray() ? '#000000' : '#e67e22';
+      ctx.font = '700 13px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('管顶开孔 → 管内与大气相通 → 液柱全部落下', W * 0.5, H * 0.10);
+      ctx.restore();
+    }
+
+    /* ---- 侧栏 ---- */
+    var state = hole ? 'hole' : (Math.abs(tiltDeg) > 0.5 ? 'tilt' : 'std');
+    document.querySelectorAll('.case-table tbody tr').forEach(function (tr) {
+      tr.classList.toggle('active', tr.dataset.case === state);
+    });
+
+    document.getElementById('pVal').textContent = pMmHg;
+    document.getElementById('tiltVal').textContent = tiltDeg;
+
+    var pPa = pMmHg * 133.322;
+    var colM = colMm / 1000;
+    var out = '';
+    out += '管内液柱竖直高度 h = <b class="hl">' + (colMm / 1000).toFixed(colMm > 2000 ? 2 : 3) + '</b> m<br>';
+    if (liq === 'hg') {
+      out += '即 <b>' + colMm.toFixed(0) + '</b> mmHg<br>';
+    } else {
+      out += '即 <b>' + colMm.toFixed(0) + '</b> mm 水柱（水银的 13.6 倍）<br>';
+    }
+    out += '由 p = ρgh 得大气压 = <b>' + pPa.toFixed(0) + '</b> Pa<br>';
+    out += '约为标准大气压的 <b>' + (pMmHg / 760).toFixed(2) + '</b> 倍<br>';
+
+    if (hole) {
+      out += '<span class="hl">管顶开孔后，管内液面与槽内相平，液柱消失</span>';
+    } else if (Math.abs(tiltDeg) > 0.5) {
+      var tubeLen = colM / Math.cos(tiltDeg * Math.PI / 180);
+      out += '<span class="ok">倾斜后管内液柱长 ' + tubeLen.toFixed(3) +
+             ' m，但竖直高度仍是 ' + colM.toFixed(3) + ' m</span>';
+    } else {
+      out += '<span class="ok">竖直放置时，液柱高度就等于当时的大气压</span>';
+    }
+    document.getElementById('readout').innerHTML = out;
+
+    document.getElementById('srAlt').textContent =
+      '托里拆利实验。管内为' + info.name + '，外界大气压 ' + pMmHg +
+      ' 毫米汞柱，液柱竖直高度 ' + (colMm / 1000).toFixed(2) + ' 米。' +
+      (hole ? '管顶已开孔，液柱全部落回槽中。' : '');
+  }
+
+  document.getElementById('pRange').addEventListener('input', function (e) {
+    pMmHg = parseFloat(e.target.value);
+    if (hole) { hole = false; paintBtns(); }
+    draw();
+  });
+  document.getElementById('tiltRange').addEventListener('input', function (e) {
+    tiltDeg = parseFloat(e.target.value);
+    draw();
+  });
+  document.getElementById('liqSel').addEventListener('change', function (e) {
+    liq = e.target.value;
+    draw();
+  });
+  document.getElementById('showRuler').addEventListener('change', function (e) {
+    showRuler = e.target.checked; draw();
+  });
+  holeBtn.addEventListener('click', function () {
+    hole = !hole;
+    paintBtns(); draw();
+  });
+  resetBtn.addEventListener('click', function () {
+    pMmHg = 760; tiltDeg = 0; liq = 'hg'; hole = false;
+    document.getElementById('pRange').value = 760;
+    document.getElementById('tiltRange').value = 0;
+    document.getElementById('liqSel').value = 'hg';
+    paintBtns(); draw();
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', draw);
+
+  paintBtns();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
