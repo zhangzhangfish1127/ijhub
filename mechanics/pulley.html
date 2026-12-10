@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>滑轮与滑轮组 · ijhub 初中学习站</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td { white-space: nowrap; }
+  .case-table td:first-child { width: 34px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; }
+  .case-table td:nth-child(3) { font-size: 12px; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>滑轮与滑轮组</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>四种绕法的对比（不计摩擦）</caption>
+    <thead><tr><th scope="col">绕法</th><th scope="col">拉力</th><th scope="col">距离</th></tr></thead>
+    <tbody>
+      <tr data-case="1" class="active"><td>定滑轮</td><td>F = G</td><td>s = h</td></tr>
+      <tr data-case="2"><td>动滑轮</td><td>F = G / 2</td><td>s = 2h</td></tr>
+      <tr data-case="3"><td>滑轮组 n=3</td><td>F = G / 3</td><td>s = 3h</td></tr>
+      <tr data-case="4"><td>滑轮组 n=4</td><td>F = G / 4</td><td>s = 4h</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="typeSel" class="sub">滑轮类型</label>
+  <select id="typeSel">
+    <option value="1">定滑轮（n = 1，只改变方向）</option>
+    <option value="2" selected>动滑轮（n = 2）</option>
+    <option value="3">滑轮组（n = 3）</option>
+    <option value="4">滑轮组（n = 4）</option>
+  </select>
+
+  <label style="margin-top:10px">物重 G = <span class="val" id="gVal">10.0</span> N
+    <input type="range" id="gRange" min="4" max="40" value="10" step="1"
+           aria-label="物重，单位牛">
+  </label>
+
+  <label>动滑轮总重 G<sub>轮</sub> = <span class="val" id="grVal">2.0</span> N
+    <input type="range" id="grRange" min="0" max="12" value="2" step="0.5"
+           aria-label="动滑轮总重，单位牛">
+  </label>
+
+  <label>提升高度 h = <span class="val" id="hVal">0.60</span> m
+    <input type="range" id="hRange" min="0" max="1.6" value="0.6" step="0.05"
+           aria-label="物体提升高度，单位米">
+  </label>
+
+  <div class="row" style="margin-top:8px">
+    <input type="checkbox" id="showForce" checked>
+    <label for="showForce" style="margin:0">显示拉力箭头</label>
+  </div>
+  <div class="row">
+    <input type="checkbox" id="showSeg" checked>
+    <label for="showSeg" style="margin:0">标注绳的段数</label>
+  </div>
+
+  <div class="btn-row" style="margin-top:10px">
+    <button id="liftBtn" type="button"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary" type="button"></button>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img"
+            aria-label="滑轮组演示：数一数有几段绳子吊着动滑轮，就能算出拉力是物重的几分之一"></canvas>
+    <p id="srAlt" class="sr-only">滑轮组演示。动滑轮，两段绳子承担物重，拉力为物重的一半。</p>
+    <div class="legend">
+      <span><i style="display:inline-block;width:12px;height:2px;background:#f39c12;margin-right:5px;vertical-align:middle"></i>绳子</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#27ae60;margin-right:5px;vertical-align:middle"></i>拉力 F</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#e74c3c;margin-right:5px;vertical-align:middle"></i>物重 G</span>
+    </div>
+    <div class="hint">点「缓慢提升」：物块上升一点，自由端要拉下 n 倍的距离</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  document.getElementById('backLink').innerHTML =
+    IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+  var liftBtn = document.getElementById('liftBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var playing = false;
+  var rafId = null, lastTs = 0;
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var n = 2;
+  var G = 10;
+  var Gr = 2;
+  var hSet = 0.6;    /* 目标提升高度 m */
+  var hCur = 0;      /* 当前已提升 m */
+  var showForce = true;
+  var showSeg = true;
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function isDark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* 动滑轮只在不含定滑轮的情形才承担物重：定滑轮 n=1 时没有动滑轮重 */
+  function movingWeight() { return n === 1 ? 0 : Gr; }
+  function pullF() { return (G + movingWeight()) / n; }
+  function freeDist() { return n * hCur; }
+  function eff() {
+    if (n === 1) return 1;
+    return G / (G + movingWeight());
+  }
+
+  function paintBtns() {
+    liftBtn.innerHTML = IJIcon.svg(playing ? 'pause' : 'play', 14) +
+      '<span data-label>' + (playing ? '暂停' : '缓慢提升') + '</span>';
+    resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span data-label>重置</span>';
+  }
+
+  function draw() {
+    fit();
+    ctx.clearRect(0, 0, W, H);
+    var P = IJP.all();
+    var showG = gray();
+
+    var cx = W * 0.40;
+    var ceilY = H * 0.10;
+    var scalePx = H * 0.30 / 1.6;      /* 每米像素 */
+
+    var sp = Math.min(58, W * 0.075);  /* 绳段间距 */
+    var fixedH = 26;
+    var fixedW = (n - 1) * sp + 56;
+    var movW = (n - 1) * sp + 44;
+
+    var fixedTop = ceilY + 16;
+    var fixedBot = fixedTop + fixedH;
+
+    /* 动滑轮组底部位置：物块顶 */
+    var baseBoxTop = H * 0.74;
+    var liftPx = hCur * scalePx;
+
+    var movTop = baseBoxTop - liftPx - 26;   /* 动滑轮组顶 */
+    var movBot = movTop + 26;
+
+    /* 限制不要顶到定滑轮 */
+    var minMovTop = fixedBot + 70;
+    if (movTop < minMovTop) {
+      movTop = minMovTop;
+      movBot = movTop + 26;
+    }
+
+    /* ---- 天花板 ---- */
+    ctx.save();
+    ctx.strokeStyle = P.axis;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.10, ceilY);
+    ctx.lineTo(W * 0.90, ceilY);
+    ctx.stroke();
+    ctx.strokeStyle = P.grid;
+    ctx.lineWidth = 1.5;
+    for (var hx = W * 0.10; hx < W * 0.90; hx += 18) {
+      ctx.beginPath();
+      ctx.moveTo(hx, ceilY);
+      ctx.lineTo(hx - 10, ceilY - 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* ---- 定滑轮组（顶部的方框 + 轮子） ---- */
+    function drawBlock(bx, by, bw, bh, wheelPos) {
+      ctx.save();
+      ctx.fillStyle = isDark() ? '#2b3849' : '#eef2f6';
+      ctx.strokeStyle = P.metal;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 7) : ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+      var r = Math.min(bh / 2 - 4, 9);
+      for (var i = 0; i < wheelPos.length; i++) {
+        var px = bx + bw / 2 + wheelPos[i];
+        ctx.beginPath();
+        ctx.fillStyle = isDark() ? '#44525f' : '#c7d6e2';
+        ctx.arc(px, by + bh / 2, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = P.metal;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.fillStyle = P.metal;
+        ctx.arc(px, by + bh / 2, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* 每个滑轮都卡在相邻两段绳的正中间，绳子才是「绕过」而不是「穿过」轮子 */
+    var segOffset = [];
+    for (var oi = 0; oi < n; oi++) segOffset.push((oi - (n - 1) / 2) * sp);
+
+    var fixedCount = n === 1 ? 1 : Math.ceil(n / 2);
+    var movCount = n === 1 ? 0 : Math.floor(n / 2);
+
+    var fixedPos = [];
+    for (var fi = 0; fi < fixedCount; fi++) {
+      if (fixedCount === 1) fixedPos.push(0);
+      else fixedPos.push(-(fixedCount - 1) / 2 * sp * 2 + fi * sp * 2);
+    }
+    /* n=3: 段位 -sp,0,+sp → 轮位 ±sp/2；上面公式给 ±sp，需按段位中点修正 */
+    fixedPos = [];
+    if (n === 1) {
+      fixedPos.push(0);
+    } else if (n === 2) {
+      fixedPos.push(0);
+    } else if (n === 3) {
+      fixedPos.push(-sp / 2, sp / 2);
+    } else {
+      fixedPos.push(-sp, sp);
+    }
+
+    var movPos = [];
+    if (n === 1) {
+      movPos = [];
+    } else if (n === 2 || n === 3) {
+      movPos.push(0);
+    } else {
+      movPos.push(-sp, sp);
+    }
+
+    if (n === 1) {
+      /* 定滑轮：箱体居中，物块挂在左段绳上 */
+      drawBlock(cx - fixedW / 2, fixedTop, fixedW, fixedH, fixedPos);
+    } else {
+      drawBlock(cx - fixedW / 2, fixedTop, fixedW, fixedH, fixedPos);
+      drawBlock(cx - movW / 2, movTop, movW, 26, movPos);
+    }
+
+    /* ---- 绳子 ---- */
+    var ropeColor = showG ? '#444444' : '#f39c12';
+    var segXs = [];
+    for (var i = 0; i < n; i++) {
+      segXs.push(cx + (i - (n - 1) / 2) * sp);
+    }
+
+    ctx.save();
+    ctx.strokeStyle = ropeColor;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+
+    var ropeTopY = (n === 1) ? fixedBot : fixedBot;
+    var ropeBotY = (n === 1) ? baseBoxTop : movTop;
+
+    for (var s = 0; s < n; s++) {
+      ctx.beginPath();
+      ctx.moveTo(segXs[s], ropeTopY);
+      ctx.lineTo(segXs[s], ropeBotY);
+      ctx.stroke();
+    }
+
+    /* 定滑轮：绳绕过顶部，从最右段绕到自由端 */
+    if (n === 1) {
+      ctx.beginPath();
+      ctx.moveTo(segXs[0], fixedTop + fixedH / 2);
+      ctx.stroke();
+    }
+
+    /* 自由端：从定滑轮组顶部绕出，向下 */
+    var freeX = cx + fixedW / 2 + 34;
+    var freeTopY = fixedTop + fixedH / 2;
+    if (n === 1) freeX = cx + fixedW / 2 + 34;
+    var freeY = freeTopY + 26 + freeDist() * scalePx;
+
+    ctx.beginPath();
+    ctx.moveTo(segXs[n - 1], fixedBot);
+    ctx.lineTo(segXs[n - 1], freeTopY);
+    ctx.lineTo(freeX, freeTopY);
+    ctx.lineTo(freeX, freeY);
+    ctx.stroke();
+    ctx.restore();
+
+    /* 自由端箭头 */
+    ctx.save();
+    ctx.fillStyle = showG ? '#444444' : '#f39c12';
+    ctx.beginPath();
+    ctx.moveTo(freeX, freeY + 9);
+    ctx.lineTo(freeX - 7, freeY - 3);
+    ctx.lineTo(freeX + 7, freeY - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    /* ---- 绳段编号 ---- */
+    if (showSeg && n >= 1) {
+      ctx.save();
+      ctx.font = '700 11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (var k = 0; k < n; k++) {
+        var my = (ropeTopY + ropeBotY) / 2;
+        var label = String(k + 1);
+        var lw = 15;
+        ctx.fillStyle = isDark() ? 'rgba(232,238,247,0.14)' : 'rgba(255,255,255,0.95)';
+        ctx.beginPath();
+        ctx.arc(segXs[k], my, lw / 2 + 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = P.ink;
+        ctx.fillText(label, segXs[k], my + 0.5);
+      }
+      ctx.restore();
+    }
+
+    /* ---- 物块 ---- */
+    var bw = Math.min(96, W * 0.14), bh = 58;
+    var boxCx = cx;
+    var boxTop = movBot + (n === 1 ? (baseBoxTop - movBot) : 22);
+    if (n === 1) boxTop = baseBoxTop - liftPx;
+
+    /* 定滑轮时物块挂在左侧绳上 */
+    var boxX = (n === 1) ? segXs[0] : boxCx;
+
+    ctx.save();
+    var bg = ctx.createLinearGradient(boxX - bw / 2, boxTop, boxX + bw / 2, boxTop + bh);
+    if (showG) { bg.addColorStop(0, '#cfcfcf'); bg.addColorStop(1, '#787878'); }
+    else { bg.addColorStop(0, '#e59866'); bg.addColorStop(1, '#a04000'); }
+    ctx.fillStyle = bg;
+    ctx.fillRect(boxX - bw / 2, boxTop, bw, bh);
+    ctx.strokeStyle = showG ? '#4a4a4a' : '#7e2e00';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX - bw / 2, boxTop, bw, bh);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 14px system-ui,-apple-system,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('G', boxX, boxTop + bh / 2);
+    ctx.restore();
+
+    /* 物块与动滑轮的连接 */
+    if (n > 1) {
+      ctx.save();
+      ctx.strokeStyle = P.metal;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(boxCx, movBot);
+      ctx.lineTo(boxCx, boxTop);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* ---- 拉力箭头 ---- */
+    function arrowV(x, y1, y2, color, label) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x, y2);
+      ctx.stroke();
+      var dir = y2 > y1 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(x, y2);
+      ctx.lineTo(x - 7, y2 - dir * 11);
+      ctx.lineTo(x + 7, y2 - dir * 11);
+      ctx.closePath();
+      ctx.fill();
+      if (label) {
+        ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x + 11, y2);
+      }
+      ctx.restore();
+    }
+
+    if (showForce) {
+      /* 自由端拉力，向下 */
+      arrowV(freeX, freeY + 4, freeY + 52,
+             showG ? '#000000' : '#27ae60', 'F=' + pullF().toFixed(1) + 'N');
+      /* 物重 */
+      arrowV(boxX, boxTop + bh, boxTop + bh + 34,
+             showG ? '#000000' : '#e74c3c', 'G=' + G.toFixed(0) + 'N');
+    }
+
+    /* ---- 高度与距离标注 ---- */
+    ctx.save();
+    ctx.strokeStyle = P.ink2;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(boxX - bw / 2 - 22, baseBoxTop);
+    ctx.lineTo(boxX + bw / 2 + 10, baseBoxTop);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (hCur > 0.005) {
+      ctx.strokeStyle = showG ? '#000000' : '#2e86c1';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(boxX - bw / 2 - 34, boxTop);
+      ctx.lineTo(boxX - bw / 2 - 34, baseBoxTop);
+      ctx.moveTo(boxX - bw / 2 - 39, boxTop); ctx.lineTo(boxX - bw / 2 - 29, boxTop);
+      ctx.moveTo(boxX - bw / 2 - 39, baseBoxTop); ctx.lineTo(boxX - bw / 2 - 29, baseBoxTop);
+      ctx.stroke();
+      ctx.fillStyle = showG ? '#000000' : '#2e86c1';
+      ctx.font = '700 11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('h', boxX - bw / 2 - 44, (boxTop + baseBoxTop) / 2);
+    }
+    ctx.restore();
+
+    /* ---- 侧栏 ---- */
+    var state = String(n);
+    document.querySelectorAll('.case-table tbody tr').forEach(function (tr) {
+      tr.classList.toggle('active', tr.dataset.case === state);
+    });
+
+    document.getElementById('gVal').textContent = G.toFixed(1);
+    document.getElementById('grVal').textContent = Gr.toFixed(1);
+    document.getElementById('hVal').textContent = hSet.toFixed(2);
+
+    var Fv = pullF();
+    var sv = n * hSet;
+    var Wyou = G * hSet;
+    var Wzong = Fv * sv;
+    var eta = Wzong > 0.0001 ? (Wyou / Wzong) * 100 : 100;
+
+    var out = '';
+    out += '承担物重的绳段数 n = <b class="hl">' + n + '</b> 段<br>';
+    out += '理论拉力 F = (G + G<sub>轮</sub>) / n = <b>' + Fv.toFixed(2) + '</b> N<br>';
+    out += '自由端移动距离 s = n × h = <b>' + sv.toFixed(2) + '</b> m<br>';
+    out += '有用功 W<sub>有</sub> = Gh = <b>' + Wyou.toFixed(2) + '</b> J<br>';
+    out += '总功 W<sub>总</sub> = Fs = <b>' + Wzong.toFixed(2) + '</b> J<br>';
+    out += '机械效率 η = <b>' + (n === 1 ? '100' : eta.toFixed(1)) + '</b> %<br>';
+    out += '<span class="ok">省力一定费距离，任何机械都不能省功</span>';
+    document.getElementById('readout').innerHTML = out;
+
+    document.getElementById('srAlt').textContent =
+      '滑轮组演示。' + (n === 1 ? '定滑轮，拉力等于物重，' : n + ' 段绳子承担物重，拉力为物重的 ' + (1 / n).toFixed(2) + ' 倍，') +
+      '物重 ' + G.toFixed(0) + ' 牛，拉力 ' + Fv.toFixed(2) + ' 牛。当前物体已上升 ' + hCur.toFixed(2) + ' 米。';
+  }
+
+  /* ---------- 动画 ---------- */
+  function loop(ts) {
+    rafId = null;
+    if (!playing) { lastTs = 0; return; }
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    hCur += dt * 0.35;
+    if (hCur >= hSet) { hCur = hSet; playing = false; paintBtns(); }
+    draw();
+    if (playing) rafId = requestAnimationFrame(loop);
+    else lastTs = 0;
+  }
+
+  /* ---------- 事件 ---------- */
+  document.getElementById('typeSel').addEventListener('change', function (e) {
+    n = parseInt(e.target.value, 10);
+    hCur = 0; playing = false; paintBtns(); draw();
+  });
+  document.getElementById('gRange').addEventListener('input', function (e) {
+    G = parseFloat(e.target.value); draw();
+  });
+  document.getElementById('grRange').addEventListener('input', function (e) {
+    Gr = parseFloat(e.target.value); draw();
+  });
+  document.getElementById('hRange').addEventListener('input', function (e) {
+    hSet = parseFloat(e.target.value);
+    if (hCur > hSet) hCur = 0;
+    draw();
+  });
+  document.getElementById('showForce').addEventListener('change', function (e) {
+    showForce = e.target.checked; draw();
+  });
+  document.getElementById('showSeg').addEventListener('change', function (e) {
+    showSeg = e.target.checked; draw();
+  });
+
+  liftBtn.addEventListener('click', function () {
+    if (playing) {
+      playing = false;
+      paintBtns();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null; lastTs = 0;
+      return;
+    }
+    if (hCur >= hSet - 0.001) hCur = 0;
+    playing = true;
+    paintBtns();
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  });
+
+  resetBtn.addEventListener('click', function () {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null; lastTs = 0;
+    hCur = 0;
+    paintBtns(); draw();
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', draw);
+
+  paintBtns();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
