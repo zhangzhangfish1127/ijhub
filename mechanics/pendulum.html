@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单摆 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td:first-child { white-space: nowrap; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>单摆</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>摆球在各位置的能量分布</caption>
+    <thead><tr><th scope="col">位置</th><th scope="col">Ep / Ek</th></tr></thead>
+    <tbody>
+      <tr data-case="top"><td>最高点</td><td>Ep 最大，Ek = 0</td></tr>
+      <tr data-case="bottom"><td>最低点</td><td>Ep = 0，Ek 最大</td></tr>
+      <tr data-case="mid"><td>任意位置</td><td>Ep + Ek 恒定</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+  <label>摆长 L = <span class="val" id="LVal">1.50</span> m
+    <input type="range" id="LRange" min="0.5" max="2.5" value="1.5" step="0.05">
+  </label>
+  <label>初始角度 θ₀ = <span class="val" id="a0Val">30</span>°
+    <input type="range" id="a0Range" min="5" max="60" value="30" step="1">
+  </label>
+  <label>重力加速度 g = <span class="val" id="gVal">9.8</span> m/s²
+    <input type="range" id="gRange" min="1.6" max="15" value="9.8" step="0.1">
+  </label>
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0;">
+  <div class="sub">播放</div>
+  <label>速度 = <span id="speedVal">1.0</span>×
+    <input type="range" id="speedRange" min="0.1" max="3" value="1" step="0.1">
+  </label>
+  <div class="btn-row">
+    <button id="playBtn"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="单摆演示：摆球在最高点与最低点之间往复摆动，右侧为动能与势能柱状图，底部为角度随时间变化的曲线" aria-describedby="cvDesc"></canvas>
+    <div class="legend">
+      <span>Ep 重力势能</span>
+      <span>Ek 动能</span>
+      <span>θ–t 曲线</span>
+      <span>颜色会随无障碍模式变化</span>
+    </div>
+    <div id="srLive" class="sr-only" aria-live="polite"></div>
+    <p id="cvDesc" class="sr-only">单摆演示动画的文字说明</p>
+    <div class="hint">摆长越长周期越大；底部曲线显示角度随时间按余弦规律变化</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  var playBtn = document.getElementById('playBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  playBtn.innerHTML = IJIcon.svg('play', 14) + '<span>播放</span>';
+  resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span>重置并清零</span>';
+  function setPlayLabel(txt, icon) {
+    playBtn.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+
+  var L = 1.5, theta0 = 30, g = 9.8;
+  var t = 0, playing = false, rafId = null, lastTs = 0;
+  var m = 0.2;                 /* 摆球质量 0.2 kg，能量数值才不至于太小 */
+  var history = [];            /* θ-t 曲线数据 */
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function dark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* ===== 物理 =====
+     小角度近似 θ = θ₀·cos(ωt)，ω = √(g/L)。
+     大角度时真实周期偏大，用第一项修正 T ≈ T₀(1 + θ₀²/16) 提示误差。 */
+  function omega() { return Math.sqrt(g / L); }
+  function state() {
+    var w = omega();
+    var th0 = theta0 * Math.PI / 180;
+    var th = th0 * Math.cos(w * t);
+    var dth = -th0 * w * Math.sin(w * t);
+    var v = L * dth;                       /* 带符号的切向速度 m/s */
+    var h = L * (1 - Math.cos(th));
+    var Ep = m * g * h;
+    var Ek = 0.5 * m * v * v;
+    return { th: th, dth: dth, v: v, Ep: Ep, Ek: Ek, w: w,
+             total: m * g * L * (1 - Math.cos(th0)) };
+  }
+  function periodIdeal() { return 2 * Math.PI * Math.sqrt(L / g); }
+  function periodReal() {
+    var a = theta0 * Math.PI / 180;
+    return periodIdeal() * (1 + a * a / 16 + 11 * Math.pow(a, 4) / 3072);
+  }
+
+  /* ===== 绘图工具 ===== */
+  function text(str, x, y, color, size, align, weight) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = (weight || '500') + ' ' + (size || 12) + 'px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+  function arrow(x1, y1, x2, y2, color, w) {
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var hd = 8;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = w || 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hd * Math.cos(ang - 0.42), y2 - hd * Math.sin(ang - 0.42));
+    ctx.lineTo(x2 - hd * Math.cos(ang + 0.42), y2 - hd * Math.sin(ang + 0.42));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ===== 主绘制 ===== */
+  function draw() {
+    var g1 = gray(), dk = dark(), TH = App.getTheme(), P = IJP.all();
+    var s = state();
+    ctx.clearRect(0, 0, W, H);
+
+    var cCeil = g1 ? '#777777' : P.metal;
+    var cInk = g1 ? '#111111' : P.ink;
+    var cMuted = g1 ? '#777777' : P.ink2;
+    var cGuide = g1 ? '#aaaaaa' : (dk ? 'rgba(200,215,230,0.32)' : 'rgba(120,140,160,0.35)');
+    var cString = g1 ? '#333333' : (dk ? '#c8d6e2' : '#34495e');
+    /* 色觉无障碍优先：非普通模式一律取 App.getTheme() 的调色板。
+       普通模式深色下换一组更亮的同色系，避免深底上压暗色。 */
+    function pick(normal, darkC) {
+      if (g1) return normal === '#2e86c1' ? '#555555' : (normal === '#e67e22' ? '#222222' : '#000000');
+      if (themeName() !== 'normal') return normal === '#2e86c1' ? TH.ray1 : (normal === '#e67e22' ? TH.ray2 : TH.ray3);
+      return dk ? darkC : normal;
+    }
+    var cEp = pick('#2e86c1', '#6cb6f0');
+    var cEk = pick('#e67e22', '#ffa45b');
+    var cCurve = pick('#27ae60', '#4ade80');
+
+    var boxH = H * 0.30;            /* 底部曲线区高度 */
+    var mainH = H - boxH;
+    var compact = W < 560;
+
+    var pivotX = compact ? W * 0.38 : W * 0.32;
+    var pivotY = compact ? 34 : 46;
+    var scale = Math.min((mainH - pivotY - 70) / L, (W * 0.46) / L) * 0.92;
+    var bobR = compact ? 10 : 13;
+
+    /* --- 天花板 --- */
+    ctx.save();
+    ctx.strokeStyle = cCeil;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pivotX - 52, pivotY);
+    ctx.lineTo(pivotX + 52, pivotY);
+    ctx.stroke();
+    /* 斜纹 */
+    ctx.lineWidth = 1.2;
+    for (var i = -5; i <= 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(pivotX + i * 10, pivotY);
+      ctx.lineTo(pivotX + i * 10 + 7, pivotY - 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* --- 摆动弧与最低点 --- */
+    var th0 = theta0 * Math.PI / 180;
+    var lowestY = pivotY + L * scale;
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, L * scale, Math.PI / 2 - th0, Math.PI / 2 + th0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY + 6);
+    ctx.lineTo(pivotX, lowestY + 24);
+    ctx.stroke();
+    ctx.restore();
+
+    var bx = pivotX + L * scale * Math.sin(s.th);
+    var by = pivotY + L * scale * Math.cos(s.th);
+
+    /* --- 高度标注 --- */
+    if (Math.abs(s.th) > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = cEp;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(pivotX + 8, by);
+      ctx.stroke();
+      ctx.restore();
+      text('h', pivotX + 16, by - 11, cEp, 12, 'left', '700');
+    }
+
+    /* --- 摆线 --- */
+    ctx.save();
+    ctx.strokeStyle = cString;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    /* 支点 */
+    ctx.fillStyle = cString;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    /* --- 摆球 --- */
+    ctx.save();
+    var grd = ctx.createRadialGradient(bx - bobR * 0.35, by - bobR * 0.35, bobR * 0.15, bx, by, bobR);
+    if (g1) { grd.addColorStop(0, '#dddddd'); grd.addColorStop(1, '#6f6f6f'); }
+    else { grd.addColorStop(0, '#ffd479'); grd.addColorStop(1, dk ? '#b3541e' : '#d35400'); }
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(bx, by, bobR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = g1 ? '#333333' : (dk ? '#f0b46a' : '#a04000');
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+
+    /* --- 速度箭头：沿切线方向，方向由 dθ/dt 的符号决定 ---
+       位置 (L sinθ, L cosθ)，对 θ 求导为 (L cosθ, -L sinθ)，
+       所以切向单位向量是 (cosθ, -sinθ)。 */
+    if (Math.abs(s.v) > 0.02) {
+      var dirSign = s.dth >= 0 ? 1 : -1;
+      var tx = Math.cos(s.th) * dirSign;
+      var ty = -Math.sin(s.th) * dirSign;
+      var aLen = Math.min(58, Math.abs(s.v) * 26) + 12;
+      arrow(bx, by, bx + tx * aLen, by + ty * aLen, cCurve, 2.6);
+      text('v = ' + Math.abs(s.v).toFixed(2) + ' m/s',
+           bx + tx * (aLen + 8), by + ty * (aLen + 8),
+           cCurve, 11.5, tx >= 0 ? 'left' : 'right', '700');
+    }
+
+    /* --- 能量柱 --- */
+    var barsX = compact ? W * 0.70 : W * 0.70;
+    var barW = compact ? W * 0.11 : W * 0.095;
+    var barTop = mainH * 0.24;
+    var barH = mainH * 0.46;
+    var epF = s.total > 0 ? s.Ep / s.total : 0;
+    var ekF = s.total > 0 ? s.Ek / s.total : 0;
+
+    /* 柱底与刻度 */
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(barsX - 8, barTop + barH);
+    ctx.lineTo(barsX + barW * 2 + 16, barTop + barH);
+    ctx.stroke();
+    for (var k = 1; k <= 4; k++) {
+      var yy2 = barTop + barH * (1 - k / 4);
+      ctx.beginPath();
+      ctx.moveTo(barsX - 8, yy2);
+      ctx.lineTo(barsX - 2, yy2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawBar(barsX, barTop, barW, barH, epF, cEp, g1, dk);
+    drawBar(barsX + barW + 12, barTop, barW, barH, ekF, cEk, g1, dk);
+    text('Ep', barsX + barW / 2, barTop + barH + 16, cEp, 12, 'center', '700');
+    text('Ek', barsX + barW + 12 + barW / 2, barTop + barH + 16, cEk, 12, 'center', '700');
+    text(s.Ep.toFixed(2) + ' J', barsX + barW / 2, barTop + barH + 32, cMuted, 10.5, 'center');
+    text(s.Ek.toFixed(2) + ' J', barsX + barW + 12 + barW / 2, barTop + barH + 32, cMuted, 10.5, 'center');
+    text('总机械能 ' + s.total.toFixed(2) + ' J', barsX + barW + 6, barTop - 16, cInk, 11, 'center', '600');
+
+    /* --- θ-t 曲线 --- */
+    drawCurve(boxH, s, cCurve, cGuide, cMuted, cInk, g1, dk);
+
+    /* --- 顶部信息 --- */
+    text('摆长 ' + L.toFixed(2) + ' m　θ₀ = ' + theta0.toFixed(0) + '°　g = ' + g.toFixed(1) + ' m/s²',
+         W * 0.02, 14, cMuted, 11.5, 'left');
+
+    highlight(positionKey(s));
+    updateReadout(s);
+  }
+
+  function drawBar(x, y, w, h, frac, color, g1, dk) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x, y, w, h);
+    if (frac > 0.001) {
+      var fh = h * Math.min(1, frac);
+      var grd = ctx.createLinearGradient(0, y + h - fh, 0, y + h);
+      if (g1) { grd.addColorStop(0, '#cccccc'); grd.addColorStop(1, '#5a5a5a'); }
+      else { grd.addColorStop(0, color); grd.addColorStop(1, dk ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.35)'); }
+      ctx.fillStyle = grd;
+      ctx.fillRect(x + 1, y + h - fh, w - 2, fh);
+    }
+    ctx.restore();
+  }
+
+  function drawCurve(boxH, s, cCurve, cGuide, cMuted, cInk, g1, dk) {
+    var top = H - boxH + 10;
+    var bottom = H - 22;
+    var left = W * 0.03;
+    var right = W * 0.97;
+    var midY = (top + bottom) / 2;
+
+    /* 轴 */
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, midY);
+    ctx.lineTo(right, midY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(left, top);
+    ctx.lineTo(left, bottom);
+    ctx.stroke();
+    ctx.restore();
+
+    text('θ', left - 6, top + 6, cMuted, 11, 'right');
+    text('t', right, midY + 14, cMuted, 11, 'right');
+    text('+' + theta0.toFixed(0) + '°', left + 4, top + 8, cMuted, 10, 'left');
+    text('−' + theta0.toFixed(0) + '°', left + 4, bottom - 8, cMuted, 10, 'left');
+
+    /* 曲线：刚开始播放时用较小时窗，曲线才不会挤在右边 */
+    var now = t;
+    var span = Math.min(6, Math.max(3, now));
+    var t0 = Math.max(0, now - span);
+    /* 右对齐：曲线末端贴着右边界 */
+    var usable = right - left - 26;
+    var px = function (tt) { return right - (now - tt) / span * usable; };
+    var py = function (th) { return midY - (th / (theta0 * Math.PI / 180)) * (bottom - top) / 2 * 0.9; };
+
+    /* 由解析式直接采样，比缓存历史更稳（拖动滑块后立即正确） */
+    ctx.save();
+    ctx.strokeStyle = cCurve;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    var started = false;
+    for (var tt = t0; tt <= now; tt += 0.02) {
+      var th = theta0 * Math.PI / 180 * Math.cos(omega() * tt);
+      var X = px(tt), Y = py(th);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else { ctx.lineTo(X, Y); }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    /* 当前点 */
+    ctx.save();
+    ctx.fillStyle = g1 ? '#000000' : cCurve;
+    ctx.beginPath();
+    ctx.arc(px(now), py(s.th), 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    text('θ–t 曲线（摆角随时间按余弦规律变化）', left + 4, top - 12, cMuted, 11, 'left');
+  }
+
+  function positionKey(s) {
+    var a = Math.abs(s.th) * 180 / Math.PI;
+    if (a > theta0 * 0.88) return 'top';
+    if (a < theta0 * 0.18) return 'bottom';
+    return 'mid';
+  }
+
+  function highlight(c) {
+    var rows = document.querySelectorAll('.case-table tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-case') === c);
+    }
+  }
+
+  /* ===== 读数 ===== */
+  var lastKey = '';
+  function updateReadout(s) {
+    var n = Math.floor(omega() * t / (2 * Math.PI) + 1e-9);
+    var key = [s.th.toFixed(3), t.toFixed(2), L, theta0, g].join('|');
+    if (key === lastKey) return;
+    lastKey = key;
+
+    var T0 = periodIdeal();
+    var Tr = periodReal();
+    var measured = n >= 1 ? (t / n) : 0;
+
+    var html = '';
+    html += '摆角 θ = <b>' + (s.th * 180 / Math.PI).toFixed(1) + '</b>°';
+    html += '　速度 v = <b>' + Math.abs(s.v).toFixed(2) + '</b> m/s<br>';
+    html += 'Ep = <b>' + s.Ep.toFixed(3) + '</b> J　Ek = <b>' + s.Ek.toFixed(3) + '</b> J<br>';
+    html += '理论周期 T₀ = 2π√(L/g) = <b>' + T0.toFixed(2) + '</b> s<br>';
+
+    if (theta0 > 15) {
+      html += '<span style="color:var(--ink-3)">θ₀ 较大时实际周期约 ' + Tr.toFixed(2) +
+              ' s（比公式大 ' + ((Tr / T0 - 1) * 100).toFixed(1) + '%）</span><br>';
+    }
+
+    html += '计时 t = <b>' + t.toFixed(2) + '</b> s　全振动 n = <b>' + n + '</b><br>';
+    if (n >= 1) {
+      html += '实测周期 T = t/n = <span class="hl">' + measured.toFixed(2) + '</span> s<br>';
+    } else {
+      html += '<span style="color:var(--ink-3)">完成 1 次全振动后给出实测周期</span><br>';
+    }
+    html += 'Ep + Ek = <b>' + (s.Ep + s.Ek).toFixed(3) + '</b> J（恒定）';
+
+    document.getElementById('readout').innerHTML = html;
+    document.getElementById('LVal').textContent = L.toFixed(2);
+    document.getElementById('a0Val').textContent = theta0.toFixed(0);
+    document.getElementById('gVal').textContent = g.toFixed(1);
+  }
+
+  function announce() {
+    var s = state();
+    var n = Math.floor(omega() * t / (2 * Math.PI) + 1e-9);
+    var msg = '摆长 ' + L.toFixed(2) + ' 米，初始角度 ' + theta0.toFixed(0) +
+      ' 度。理论周期 ' + periodIdeal().toFixed(2) + ' 秒。' +
+      (n >= 1 ? '已计时 ' + t.toFixed(2) + ' 秒，完成 ' + n + ' 次全振动，实测周期 ' +
+                (t / n).toFixed(2) + ' 秒。' : '');
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  /* ===== 交互 ===== */
+  function resetAll() {
+    t = 0;
+    stopPlay();
+    draw();
+    announce();
+  }
+
+  document.getElementById('LRange').addEventListener('input', function(e) {
+    L = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('LRange').addEventListener('change', announce);
+  document.getElementById('a0Range').addEventListener('input', function(e) {
+    theta0 = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('a0Range').addEventListener('change', announce);
+  document.getElementById('gRange').addEventListener('input', function(e) {
+    g = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('gRange').addEventListener('change', announce);
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+  resetBtn.addEventListener('click', function() {
+    resetAll();
+    IJToast.show('计时已清零', 1500);
+  });
+
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    lastTs = 0;
+    setPlayLabel('播放', 'play');
+    playBtn.setAttribute('aria-pressed', 'false');
+  }
+
+  function tick(ts) {
+    if (!playing) return;
+    if (!lastTs) lastTs = ts;
+    /* 用真实时间差，掉帧时不会变慢 */
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    var spd = parseFloat(document.getElementById('speedRange').value);
+    t += dt * spd;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  playBtn.addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); return; }
+    playing = true;
+    lastTs = 0;
+    setPlayLabel('暂停', 'pause');
+    playBtn.setAttribute('aria-pressed', 'true');
+    rafId = requestAnimationFrame(tick);
+  });
+
+  window.addEventListener('themechange', function() { draw(); });
+  window.addEventListener('modechange', function() { draw(); });
+  window.addEventListener('resize', function() { fit(); draw(); });
+
+  fit();
+  draw();
+  announce();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
