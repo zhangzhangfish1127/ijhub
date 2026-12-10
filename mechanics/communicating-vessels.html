@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>连通器 · ijhub 初中学习站</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td:first-child { width: 34px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; text-align: center; }
+  .case-table td { white-space: nowrap; }
+  .case-table td:nth-child(3) { font-size: 12px; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>连通器</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>连通器的三条规律</caption>
+    <thead><tr><th scope="col">情况</th><th scope="col">条件</th><th scope="col">现象</th></tr></thead>
+    <tbody>
+      <tr data-case="same" class="active"><td>1</td><td>装同种液体，静止</td><td>两边液面相平</td></tr>
+      <tr data-case="tilt"><td>2</td><td>把左管倾斜</td><td>液面仍相平，管内液柱变长</td></tr>
+      <tr data-case="diff"><td>3</td><td>两边装不同液体</td><td>密度小的一侧液面更高</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="shapeSel" class="sub">左侧容器形状</label>
+  <select id="shapeSel">
+    <option value="tube" selected>直筒（粗细相同）</option>
+    <option value="flask">球形烧瓶（上粗下细）</option>
+    <option value="cone">锥形瓶（上细下粗）</option>
+  </select>
+
+  <label for="liqSel" class="sub" style="margin-top:10px">两侧液体</label>
+  <select id="liqSel">
+    <option value="same" selected>两边都是水（同种液体）</option>
+    <option value="alcohol">左边水 · 右边酒精（0.80）</option>
+    <option value="salt">左边水 · 右边盐水（1.10）</option>
+  </select>
+
+  <label style="margin-top:10px">倒入液体的量 = <span class="val" id="amtVal">55</span> %
+    <input type="range" id="amtRange" min="12" max="100" value="55" step="1"
+           aria-label="倒入液体的量，百分比">
+  </label>
+
+  <label>左管倾斜角 θ = <span class="val" id="tiltVal">0</span> °
+    <input type="range" id="tiltRange" min="-32" max="32" value="0" step="1"
+           aria-label="左管倾斜角度，单位度">
+  </label>
+
+  <div class="row" style="margin-top:4px">
+    <input type="checkbox" id="showLevel" checked>
+    <label for="showLevel" style="margin:0">显示水平参考线与高度标注</label>
+  </div>
+
+  <div class="btn-row" style="margin-top:10px">
+    <button id="levelBtn" class="secondary" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4.2h4.2"/>
+      </svg>
+      <span data-label>放平</span>
+    </button>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img"
+            aria-label="连通器演示：左右两个容器底部相连，液面高度随倾斜与液体种类变化"></canvas>
+    <p id="srAlt" class="sr-only">连通器演示。当前两边装同种液体，液面相平。</p>
+    <div class="legend">
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#3498db;margin-right:5px;vertical-align:middle"></i><span id="lgLeft">左侧液体</span></span>
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#6f93b5;margin-right:5px;vertical-align:middle"></i><span id="lgRight">右侧液体</span></span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#e74c3c;margin-right:5px;vertical-align:middle"></i>水平参考线</span>
+    </div>
+    <div class="hint">拖动倾斜角，观察左管里的液柱变长、但液面高度始终和右边一样</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  document.getElementById('backLink').innerHTML =
+    IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  var levelBtn = document.getElementById('levelBtn');
+  levelBtn.innerHTML = levelBtn.innerHTML.replace(/<span data-label>[\s\S]*<\/span>/, '');
+  levelBtn.innerHTML = IJIcon.svg('reset', 14) + '<span data-label>放平</span>';
+
+  /* ---------- 状态 ---------- */
+  var shape = 'tube';
+  var liqKey = 'same';
+  var amount = 55;      // %
+  var tiltDeg = 0;      // 左管倾斜角（正值 = 向左倒）
+  var showLevel = true;
+
+  var RHO = {
+    water:   { name: '水',   rho: 1.00, top: '#8fd0f2', bot: '#2f86c8', d: 1.00 },
+    alcohol: { name: '酒精', rho: 0.80, top: '#b9d7ea', bot: '#6f93b5', d: 0.80 },
+    salt:    { name: '盐水', rho: 1.10, top: '#7fc5e8', bot: '#2670a8', d: 1.10 }
+  };
+  var G = 9.8;
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function isDark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* ---------- 液体颜色（色盲模式下走灰阶） ---------- */
+  function liqStyle(which) {
+    var lp, rp;
+    if (liqKey === 'same') { lp = RHO.water; rp = RHO.water; }
+    else if (liqKey === 'alcohol') { lp = RHO.water; rp = RHO.alcohol; }
+    else { lp = RHO.water; rp = RHO.salt; }
+
+    if (gray()) {
+      return which === 'L'
+        ? { top: '#dddddd', bot: '#888888', name: lp.name, rho: lp.rho }
+        : { top: '#c8c8c8', bot: '#5e5e5e', name: rp.name, rho: rp.rho };
+    }
+    return which === 'L'
+      ? { top: lp.top, bot: lp.bot, name: lp.name, rho: lp.rho }
+      : { top: rp.top, bot: rp.bot, name: rp.name, rho: rp.rho };
+  }
+
+  /* ---------- 几何 ---------- */
+  function geom() {
+    var baseY = H * 0.80;
+    var leftX = W * 0.33;
+    var rightX = W * 0.67;
+    var tubeW = Math.min(72, W * 0.10);
+    var tubeH = H * 0.58;
+    return { baseY: baseY, leftX: leftX, rightX: rightX, tubeW: tubeW, tubeH: tubeH };
+  }
+
+  /* 把左容器画成一个路径（未旋转的局部坐标，原点在管底中心） */
+  function leftPath(ctx, g) {
+    var w = g.tubeW, h = g.tubeH;
+    var half = w / 2;
+    if (shape === 'tube') {
+      ctx.rect(-half, -h, w, h);
+    } else if (shape === 'flask') {
+      /* 上粗下细：底部窄管，向上张开成圆腹 */
+      ctx.moveTo(-half * 0.55, 0);
+      ctx.lineTo(-half * 0.55, -h * 0.42);
+      ctx.quadraticCurveTo(-half * 1.55, -h * 0.55, -half * 1.05, -h * 0.80);
+      ctx.quadraticCurveTo(-half * 0.7, -h, 0, -h);
+      ctx.quadraticCurveTo(half * 0.7, -h, half * 1.05, -h * 0.80);
+      ctx.quadraticCurveTo(half * 1.55, -h * 0.55, half * 0.55, -h * 0.42);
+      ctx.lineTo(half * 0.55, 0);
+      ctx.closePath();
+    } else {
+      /* 锥形瓶：下粗上细 */
+      ctx.moveTo(-half * 0.42, -h);
+      ctx.lineTo(-half * 1.25, -h * 0.12);
+      ctx.quadraticCurveTo(-half * 1.35, 0, -half * 0.95, 0);
+      ctx.lineTo(half * 0.95, 0);
+      ctx.quadraticCurveTo(half * 1.35, 0, half * 1.25, -h * 0.12);
+      ctx.lineTo(half * 0.42, -h);
+      ctx.closePath();
+    }
+  }
+
+  /* 左容器绕管底中心旋转后，管口最低点的屏幕 y */
+  function leftMouthY(g) {
+    var rad = tiltDeg * Math.PI / 180;
+    var half = g.tubeW / 2 * (shape === 'tube' ? 1 : 1.3);
+    var pts = [[-half, -g.tubeH], [half, -g.tubeH]];
+    var maxY = -1e9;
+    for (var i = 0; i < pts.length; i++) {
+      var x = pts[i][0], y = pts[i][1];
+      var ry = y * Math.cos(rad) - x * Math.sin(rad);
+      maxY = Math.max(maxY, g.baseY + ry);
+    }
+    return maxY;
+  }
+
+  /* ---------- 主绘制 ---------- */
+  function draw() {
+    fit();
+    ctx.clearRect(0, 0, W, H);
+    var g = geom();
+    var P = IJP.all();
+    var rad = tiltDeg * Math.PI / 180;
+
+    var hp = liqStyle('L'), rp = liqStyle('R');
+
+    /* 液面高度（像素）：液量决定，最大不超过管高 88% */
+    var maxH = g.tubeH * 0.88;
+    /* 右侧液面 = 左侧 × ρL/ρR。若右侧更轻，它更高，要留出余量 */
+    var roomRatio = Math.min(1, rp.rho / hp.rho);
+    var hLeftPx = maxH * (amount / 100) * roomRatio;
+
+    /* 两液体底部压强相等：ρL·hL = ρR·hR */
+    var hRightPx = hLeftPx * hp.rho / rp.rho;
+
+    var surfLY = g.baseY - hLeftPx;
+    var surfRY = g.baseY - hRightPx;
+
+    /* 管口低于液面则溢出：把液面压到管口
+       注意 canvas 的 y 轴向下，管口 y 比液面 y 大 = 管口更低 */
+    var mouthY = leftMouthY(g);
+    var overflow = false;
+    if (mouthY > surfLY) {
+      surfLY = mouthY;
+      hLeftPx = g.baseY - surfLY;
+      hRightPx = hLeftPx * hp.rho / rp.rho;
+      surfRY = g.baseY - hRightPx;
+      overflow = true;
+    }
+
+    var connH = 42;
+    var tubeR = g.rightX + g.tubeW / 2;
+
+    /* ---- 1. 背景网格 ---- */
+    ctx.save();
+    ctx.strokeStyle = P.grid;
+    ctx.lineWidth = 1;
+    for (var gy = g.baseY; gy > g.baseY - g.tubeH - 20; gy -= 32) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+    ctx.restore();
+
+    /* ---- 2. 液体 ----
+       每个容器单独 clip 后填色。绝不能把多个容器塞进同一个 path：
+       ctx.save()/restore() 会连同路径一起回滚，导致裁剪区互相污染。 */
+    function paintInContainer(buildPath, surfY, style) {
+      ctx.save();
+      ctx.beginPath();
+      buildPath();
+      ctx.clip();
+      var grad = ctx.createLinearGradient(0, surfY, 0, g.baseY + connH);
+      grad.addColorStop(0, style.top);
+      grad.addColorStop(1, style.bot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(-W, surfY, W * 3, H * 3);
+      ctx.restore();
+    }
+
+    /* 左容器 */
+    paintInContainer(function () {
+      ctx.save();
+      ctx.translate(g.leftX, g.baseY);
+      ctx.rotate(rad);
+      leftPath(ctx, g);
+      ctx.restore();
+    }, surfLY, hp);
+
+    /* 底部连通管：左半用左液体，右半用右液体，中线处自然过渡 */
+    paintInContainer(function () {
+      ctx.rect(g.leftX - g.tubeW / 2, g.baseY,
+               (g.rightX - g.leftX) / 2 + g.tubeW / 2, connH);
+    }, Math.max(surfLY, g.baseY - 1), hp);
+    paintInContainer(function () {
+      ctx.rect((g.leftX + g.rightX) / 2, g.baseY,
+               (g.rightX - g.leftX) / 2 + g.tubeW / 2, connH);
+    }, Math.max(surfRY, g.baseY - 1), rp);
+
+    /* 右容器 */
+    paintInContainer(function () {
+      ctx.rect(g.rightX - g.tubeW / 2, g.baseY - g.tubeH, g.tubeW, g.tubeH);
+    }, surfRY, rp);
+
+    /* 液面表面的高光 */
+    ctx.save();
+    ctx.strokeStyle = isDark() ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(g.leftX - g.tubeW, surfLY);
+    ctx.lineTo(g.rightX + g.tubeW / 2, surfLY);
+    ctx.moveTo(g.rightX - g.tubeW / 2, surfRY);
+    ctx.lineTo(g.rightX + g.tubeW, surfRY);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 3. 容器轮廓 ---- */
+    ctx.save();
+    ctx.strokeStyle = P.glass;
+    ctx.lineWidth = 3.2;
+    ctx.lineJoin = 'round';
+
+    /* 左容器 */
+    ctx.save();
+    ctx.translate(g.leftX, g.baseY);
+    ctx.rotate(rad);
+    ctx.beginPath();
+    leftPath(ctx, g);
+    ctx.stroke();
+    ctx.restore();
+
+    /* 右容器（直筒） */
+    ctx.beginPath();
+    ctx.moveTo(g.rightX - g.tubeW / 2, g.baseY - g.tubeH);
+    ctx.lineTo(g.rightX - g.tubeW / 2, g.baseY);
+    ctx.lineTo(g.rightX + g.tubeW / 2, g.baseY);
+    ctx.lineTo(g.rightX + g.tubeW / 2, g.baseY - g.tubeH);
+    ctx.stroke();
+
+    /* 底部连通管外壁 */
+    ctx.beginPath();
+    ctx.moveTo(g.leftX - g.tubeW / 2, g.baseY + connH);
+    ctx.lineTo(tubeR, g.baseY + connH);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 4. 水平参考线 + 高度标注 ---- */
+    if (showLevel) {
+      var refColor = gray() ? '#555555' : '#e74c3c';
+      ctx.save();
+      ctx.strokeStyle = refColor;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(24, surfLY);
+      ctx.lineTo(W - 24, surfLY);
+      ctx.stroke();
+      ctx.restore();
+
+      /* 右侧高度标注 */
+      ctx.save();
+      ctx.strokeStyle = P.ink2;
+      ctx.lineWidth = 1.2;
+      var markX = W - 46;
+      ctx.beginPath();
+      ctx.moveTo(markX, g.baseY); ctx.lineTo(markX, surfRY);
+      ctx.moveTo(markX - 5, g.baseY); ctx.lineTo(markX + 5, g.baseY);
+      ctx.moveTo(markX - 5, surfRY); ctx.lineTo(markX + 5, surfRY);
+      ctx.stroke();
+      ctx.fillStyle = P.ink;
+      ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('h', markX - 9, (g.baseY + surfRY) / 2);
+      ctx.restore();
+
+      /* 高度差的竖直标注（不同液体时才显示） */
+      if (Math.abs(surfLY - surfRY) > 3) {
+        ctx.save();
+        ctx.strokeStyle = gray() ? '#000000' : '#8e44ad';
+        ctx.lineWidth = 2;
+        var dx = W * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(dx, Math.min(surfLY, surfRY));
+        ctx.lineTo(dx, Math.max(surfLY, surfRY));
+        ctx.stroke();
+        ctx.fillStyle = gray() ? '#000000' : '#8e44ad';
+        ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Δh', dx + 18, (surfLY + surfRY) / 2);
+        ctx.restore();
+      }
+    }
+
+    /* ---- 5. 液体名称标签 ---- */
+    ctx.save();
+    ctx.font = '600 13px system-ui,-apple-system,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = P.ink;
+
+    var lNameY = g.baseY + connH + 24;
+    ctx.fillText(hp.name + ' ρ=' + hp.rho.toFixed(2), g.leftX, lNameY);
+    ctx.fillText(rp.name + ' ρ=' + rp.rho.toFixed(2), g.rightX, lNameY);
+    ctx.restore();
+
+    /* ---- 6. 溢流提示 ---- */
+    if (overflow) {
+      ctx.save();
+      ctx.fillStyle = gray() ? '#000000' : '#e67e22';
+      ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('液面已到管口，继续倾斜会溢出', g.leftX, g.baseY - g.tubeH - 16);
+      ctx.restore();
+    }
+
+    /* ---- 7. 侧栏 ---------- */
+    var hLCm = hLeftPx / (H * 0.58) * 58;   /* 换算成"厘米"（管高 58cm 对应满高） */
+    var hRCm = hRightPx / (H * 0.58) * 58;
+    var pL = hp.rho * 1000 * G * (hLCm / 100);
+    var pR = rp.rho * 1000 * G * (hRCm / 100);
+
+    var state;
+    if (liqKey !== 'same') state = 'diff';
+    else if (Math.abs(tiltDeg) > 0.5) state = 'tilt';
+    else state = 'same';
+
+    document.querySelectorAll('.case-table tbody tr').forEach(function (tr) {
+      tr.classList.toggle('active', tr.dataset.case === state);
+    });
+
+    document.getElementById('amtVal').textContent = amount;
+    document.getElementById('tiltVal').textContent = tiltDeg;
+    document.getElementById('lgLeft').textContent = hp.name;
+    document.getElementById('lgRight').textContent = rp.name;
+
+    var same = Math.abs(surfLY - surfRY) < 0.6;
+    var out = '';
+    out += '左液面高度 h₁ = <b>' + hLCm.toFixed(1) + '</b> cm<br>';
+    out += '右液面高度 h₂ = <b>' + hRCm.toFixed(1) + '</b> cm<br>';
+    out += '高度差 Δh = <b class="' + (same ? 'ok' : 'hl') + '">' +
+           Math.abs(hLCm - hRCm).toFixed(1) + '</b> cm<br>';
+    out += '底部压强 p = ρgh：左 <b>' + (pL / 1000).toFixed(1) + '</b> kPa ／ 右 <b>' +
+           (pR / 1000).toFixed(1) + '</b> kPa<br>';
+
+    if (same) {
+      out += '<span class="ok">两边液面相平 —— 底部压强相等</span>';
+    } else {
+      out += '<span class="hl">ρ小的一侧液面更高</span>，因为 ρ₁h₁ = ρ₂h₂';
+    }
+    if (Math.abs(tiltDeg) > 0.5 && liqKey === 'same') {
+      out += '<br><span style="color:var(--ink-3)">倾斜只让左管内液柱变长，竖直高度没变</span>';
+    }
+    if (overflow) {
+      out += '<br><span class="hl">液体已到管口</span>';
+    }
+    document.getElementById('readout').innerHTML = out;
+
+    document.getElementById('srAlt').textContent =
+      '连通器演示。左侧' + hp.name + '，右侧' + rp.name +
+      '，左液面高 ' + hLCm.toFixed(1) + ' 厘米，右液面高 ' + hRCm.toFixed(1) +
+      ' 厘米，' + (same ? '两边相平。' : '右边比左边高 ' + Math.abs(hLCm - hRCm).toFixed(1) + ' 厘米。');
+  }
+
+  /* ---------- 事件 ---------- */
+  document.getElementById('shapeSel').addEventListener('change', function (e) {
+    shape = e.target.value;
+    draw();
+  });
+  document.getElementById('liqSel').addEventListener('change', function (e) {
+    liqKey = e.target.value;
+    draw();
+  });
+  document.getElementById('amtRange').addEventListener('input', function (e) {
+    amount = parseFloat(e.target.value);
+    draw();
+  });
+  document.getElementById('tiltRange').addEventListener('input', function (e) {
+    tiltDeg = parseFloat(e.target.value);
+    draw();
+  });
+  document.getElementById('showLevel').addEventListener('change', function (e) {
+    showLevel = e.target.checked;
+    draw();
+  });
+  levelBtn.addEventListener('click', function () {
+    tiltDeg = 0;
+    document.getElementById('tiltRange').value = 0;
+    draw();
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', draw);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(draw);
+  }
+  draw();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
