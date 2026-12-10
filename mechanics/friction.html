@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>摩擦力 · ijhub 初中学习站</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td { white-space: nowrap; }
+  .case-table td:first-child { width: 34px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; }
+  .case-table td:nth-child(3) { font-size: 12px; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>摩擦力</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>拉动过程中的三个阶段</caption>
+    <thead><tr><th scope="col">阶段</th><th scope="col">摩擦力大小</th><th scope="col">说明</th></tr></thead>
+    <tbody>
+      <tr data-case="static" class="active"><td>1</td><td>f = F</td><td>没拉动，f 随 F 增大</td></tr>
+      <tr data-case="crit"><td>2</td><td>f = f<sub>最大静</sub></td><td>刚好要动，达到最大值</td></tr>
+      <tr data-case="slide"><td>3</td><td>f = μN（不变）</td><td>滑动后 f 不再随 F 变</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>拉力 F = <span class="val" id="fVal">0.0</span> N
+    <input type="range" id="fRange" min="0" max="28" value="0" step="0.2"
+           aria-label="拉力，单位牛">
+  </label>
+
+  <label>物重 G = <span class="val" id="gVal">10.0</span> N
+    <input type="range" id="gRange" min="5" max="30" value="10" step="1"
+           aria-label="物重，单位牛">
+  </label>
+
+  <label for="surfSel" class="sub" style="margin-top:10px">接触面</label>
+  <select id="surfSel">
+    <option value="ice">冰面（μ = 0.05）</option>
+    <option value="wood" selected>木板（μ = 0.30）</option>
+    <option value="towel">毛巾（μ = 0.55）</option>
+    <option value="sand">砂纸（μ = 0.70）</option>
+  </select>
+
+  <div class="row" style="margin-top:10px">
+    <input type="checkbox" id="showForce" checked>
+    <label for="showForce" style="margin:0">显示受力箭头</label>
+  </div>
+  <div class="row">
+    <input type="checkbox" id="showGraph" checked>
+    <label for="showGraph" style="margin:0">显示 f–F 图象</label>
+  </div>
+
+  <div class="btn-row" style="margin-top:10px">
+    <button id="autoBtn" type="button"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary" type="button"></button>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img"
+            aria-label="摩擦力演示：水平面上被向右拉动的物块，右侧为摩擦力随拉力变化的图象"></canvas>
+    <p id="srAlt" class="sr-only">摩擦力演示。拉力为零，物体静止。</p>
+    <div class="legend">
+      <span><i style="display:inline-block;width:12px;height:2px;background:#f39c12;margin-right:5px;vertical-align:middle"></i>拉力 F</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#8e44ad;margin-right:5px;vertical-align:middle"></i>摩擦力 f</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#e74c3c;margin-right:5px;vertical-align:middle"></i>重力 G</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#27ae60;margin-right:5px;vertical-align:middle"></i>支持力 N</span>
+    </div>
+    <div class="hint">点「自动增大拉力」，看摩擦力先跟着变大、拉动后突然不再变</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  document.getElementById('backLink').innerHTML =
+    IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+  var autoBtn = document.getElementById('autoBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  function paintBtns() {
+    autoBtn.innerHTML = IJIcon.svg(autoOn ? 'pause' : 'play', 14) +
+      '<span data-label>' + (autoOn ? '暂停加力' : '自动增大拉力') + '</span>';
+    resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span data-label>重置</span>';
+  }
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 接触面 ---------- */
+  var SURF = {
+    ice:   { mu: 0.05, name: '冰面', tint: '#dff0fb', tintD: '#25384a', grain: 0 },
+    wood:  { mu: 0.30, name: '木板', tint: '#d9b98c', tintD: '#3d2f1f', grain: 6 },
+    towel: { mu: 0.55, name: '毛巾', tint: '#c9d6e2', tintD: '#2c3a48', grain: 14 },
+    sand:  { mu: 0.70, name: '砂纸', tint: '#b9a48c', tintD: '#33291f', grain: 26 }
+  };
+
+  var F = 0;          /* 拉力 N */
+  var G = 10;         /* 物重 N */
+  var surf = 'wood';
+  var v = 0;          /* 速度 m/s */
+  var travel = 0;     /* 累计位移 m */
+  var xPix = 0;       /* 物块在画布上的横坐标 */
+  var autoOn = false;
+  var showForce = true;
+  var showGraph = true;
+  var rafId = null;
+  var lastTs = 0;
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function isDark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* ---------- 物理 ---------- */
+  function muK() { return SURF[surf].mu; }
+  function muS() { return muK() * 1.25; }          /* 最大静摩擦略大于滑动摩擦 */
+  function fk() { return muK() * G; }
+  function fs() { return muS() * G; }
+  function mass() { return G / 9.8; }
+
+  function curFriction() {
+    if (v > 0.001) return fk();
+    return Math.min(F, fs());
+  }
+
+  function stage() {
+    if (v > 0.001) return 'slide';
+    if (F >= fs() - 0.15) return 'crit';
+    return 'static';
+  }
+
+  /* ---------- 主绘制 ---------- */
+  function draw() {
+    fit();
+    ctx.clearRect(0, 0, W, H);
+    var P = IJP.all();
+    var TH = App.getTheme();
+
+    var groundY = H * 0.66;
+    var laneRight = showGraph ? W * 0.56 : W * 0.94;
+    var laneLeft = W * 0.08;
+
+    if (!xPix) xPix = laneLeft + 60;
+
+    /* ---- 地面 ---- */
+    var sInfo = SURF[surf];
+    ctx.save();
+    ctx.fillStyle = isDark() ? sInfo.tintD : sInfo.tint;
+    ctx.fillRect(0, groundY, W, H - groundY);
+
+    /* 表面颗粒：数量随 μ 增加，位置用固定种子，不会每帧抖动 */
+    if (sInfo.grain > 0) {
+      ctx.fillStyle = isDark() ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.13)';
+      var seed = 1;
+      function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+      for (var gi = 0; gi < sInfo.grain * 14; gi++) {
+        var gx = rnd() * W;
+        var gy = groundY + 6 + rnd() * (H - groundY - 12);
+        var gr = 1 + rnd() * 2.2;
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = P.axis;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(W, groundY);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 物块 ---- */
+    var bw = 86, bh = 64;
+    var bx = xPix;
+    var by = groundY - bh;
+
+    ctx.save();
+    var grad = ctx.createLinearGradient(bx - bw / 2, by, bx + bw / 2, by + bh);
+    if (gray()) {
+      grad.addColorStop(0, '#cfcfcf');
+      grad.addColorStop(1, '#7a7a7a');
+    } else {
+      grad.addColorStop(0, '#5dade2');
+      grad.addColorStop(1, '#2471a3');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx - bw / 2, by, bw, bh);
+    ctx.strokeStyle = gray() ? '#4a4a4a' : '#1b4f72';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx - bw / 2, by, bw, bh);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 15px system-ui,-apple-system,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('m', bx, by + bh / 2);
+    ctx.restore();
+
+    /* ---- 受力箭头 ---- */
+    function arrow(x1, y1, x2, y2, color, label, dash) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 3;
+      if (dash) ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      var ang = Math.atan2(y2 - y1, x2 - x1);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 10 * Math.cos(ang - 0.42), y2 - 10 * Math.sin(ang - 0.42));
+      ctx.lineTo(x2 - 10 * Math.cos(ang + 0.42), y2 - 10 * Math.sin(ang + 0.42));
+      ctx.closePath();
+      ctx.fill();
+      if (label) {
+        ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        var lx = x2 + (x2 > x1 ? 16 : -16);
+        var ly = y2 + (y2 > y1 ? 12 : -12);
+        ctx.fillText(label, lx, ly);
+      }
+      ctx.restore();
+    }
+
+    var f = curFriction();
+
+    if (showForce) {
+      var cy = by + bh / 2;
+      /* 拉力：向右 */
+      if (F > 0.05) {
+        var fLen = 24 + F * 5.2;
+        arrow(bx + bw / 2, cy, bx + bw / 2 + fLen, cy,
+              gray() ? '#333333' : '#f39c12', 'F=' + F.toFixed(1) + 'N');
+      }
+      /* 摩擦力：向左 */
+      if (f > 0.05) {
+        var kLen = 24 + f * 5.2;
+        arrow(bx - bw / 2, cy + 14, bx - bw / 2 - kLen, cy + 14,
+              gray() ? '#777777' : '#8e44ad', 'f=' + f.toFixed(1) + 'N');
+      }
+      /* 重力：向下 */
+      var gLen = 22 + G * 2.4;
+      arrow(bx, by + bh, bx, by + bh + gLen,
+            gray() ? '#000000' : '#e74c3c', 'G=' + G.toFixed(0) + 'N');
+      /* 支持力：向上 */
+      arrow(bx, by, bx, by - gLen,
+            gray() ? '#999999' : '#27ae60', 'N=' + G.toFixed(0) + 'N');
+    }
+
+    /* ---- f–F 图像 ---- */
+    if (showGraph) {
+      var gx0 = W * 0.635, gy0 = H * 0.84;
+      var gw = W * 0.285, gh = H * 0.50;
+      var fMaxAxis = 28;
+      var fTopAxis = Math.max(fs() * 1.35, 4);
+
+      ctx.save();
+      /* 坐标轴 */
+      ctx.strokeStyle = P.axis;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(gx0, gy0);
+      ctx.lineTo(gx0 + gw, gy0);
+      ctx.moveTo(gx0, gy0);
+      ctx.lineTo(gx0, gy0 - gh);
+      ctx.stroke();
+
+      /* 刻度 */
+      ctx.fillStyle = P.ink2;
+      ctx.font = '11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (var t = 0; t <= fMaxAxis; t += 7) {
+        var tx = gx0 + (t / fMaxAxis) * gw;
+        ctx.beginPath();
+        ctx.moveTo(tx, gy0); ctx.lineTo(tx, gy0 + 4);
+        ctx.stroke();
+        ctx.fillText(t, tx, gy0 + 6);
+      }
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (var t2 = 0; t2 <= fTopAxis; t2 += Math.max(2, Math.round(fTopAxis / 4))) {
+        var ty = gy0 - (t2 / fTopAxis) * gh;
+        ctx.beginPath();
+        ctx.moveTo(gx0 - 4, ty); ctx.lineTo(gx0, ty);
+        ctx.stroke();
+        ctx.fillText(t2, gx0 - 7, ty);
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = P.ink;
+      ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+      ctx.fillText('f / N', gx0 - 6, gy0 - gh - 18);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('F / N', gx0 + gw, gy0 + 22);
+
+      /* 理论折线：0→(fs,fs) 再水平 */
+      var px = function (val) { return gx0 + (Math.min(val, fMaxAxis) / fMaxAxis) * gw; };
+      var py = function (val) { return gy0 - (Math.min(val, fTopAxis) / fTopAxis) * gh; };
+
+      ctx.strokeStyle = gray() ? '#000000' : (isDark() ? '#7cc0f0' : '#2e86c1');
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(px(0), py(0));
+      ctx.lineTo(px(fs()), py(fs()));
+      ctx.lineTo(px(fs()), py(fk()));      /* 峰值→滑动摩擦：竖直跌落 */
+      ctx.lineTo(px(fMaxAxis), py(fk()));  /* 之后水平，不再增大 */
+      ctx.stroke();
+
+      /* 最大静摩擦处的竖直虚线 */
+      ctx.strokeStyle = P.axis;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(px(fs()), py(fs()));
+      ctx.lineTo(px(fs()), gy0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      /* 当前点 */
+      var curF = F;
+      var curY = curF <= fs() ? curF : fk();
+      ctx.fillStyle = gray() ? '#000000' : (isDark() ? '#ff8a75' : '#e74c3c');
+      ctx.beginPath();
+      ctx.arc(px(curF), py(curY), 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      /* 图注 */
+      ctx.fillStyle = P.ink2;
+      ctx.font = '11px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      ctx.fillText('水平段：摩擦力保持 f = μN', gx0 + 4, gy0 - gh - 34);
+      ctx.restore();
+    }
+
+    /* ---- 侧栏 ---- */
+    var st = stage();
+    document.querySelectorAll('.case-table tbody tr').forEach(function (tr) {
+      tr.classList.toggle('active', tr.dataset.case === st);
+    });
+
+    document.getElementById('fVal').textContent = F.toFixed(1);
+    document.getElementById('gVal').textContent = G.toFixed(1);
+    document.getElementById('fRange').value = F;
+    document.getElementById('gRange').value = G;
+
+    var stText = st === 'static' ? '<b class="ok">静止（没拉动）</b>'
+               : st === 'crit' ? '<b class="hl">刚好要动（临界）</b>'
+               : '<b class="hl">滑动中</b>';
+
+    var acc = st === 'slide' ? (F - fk()) / mass() : 0;
+    var out = '';
+    out += '最大静摩擦 f<sub>最大静</sub> = μ<sub>静</sub>N = <b>' + fs().toFixed(2) + '</b> N<br>';
+    out += '滑动摩擦 f<sub>滑</sub> = μN = <b>' + fk().toFixed(2) + '</b> N<br>';
+    out += '当前摩擦力 f = <b>' + curFriction().toFixed(2) + '</b> N<br>';
+    out += '状态：' + stText + '<br>';
+    if (st === 'slide') {
+      out += '合力 = F − f = <b>' + (F - fk()).toFixed(2) + '</b> N，加速度 a = <b>' +
+             acc.toFixed(2) + '</b> m/s²<br>';
+    }
+    out += '累计滑行 s = <b>' + travel.toFixed(2) + '</b> m<br>';
+    out += '<span style="color:var(--ink-3)">动摩擦因数只由接触面决定，与拉力、速度、接触面积无关</span>';
+    document.getElementById('readout').innerHTML = out;
+
+    document.getElementById('srAlt').textContent =
+      '摩擦力演示。接触面为' + sInfo.name + '，物重 ' + G.toFixed(0) + ' 牛，拉力 ' +
+      F.toFixed(1) + ' 牛，当前摩擦力 ' + curFriction().toFixed(2) + ' 牛，' +
+      (st === 'static' ? '物体静止。' : st === 'crit' ? '刚好要被拉动。' : '物体正在滑动。');
+  }
+
+  /* ---------- 动画 ---------- */
+  function step(dt) {
+    if (autoOn) {
+      F = Math.min(28, F + 7 * dt);
+      document.getElementById('fRange').value = F;
+      if (F >= 28) autoOn = false, paintBtns();
+    }
+
+    var fric = curFriction();
+    var m = mass();
+
+    if (v <= 0.001) {
+      if (F >= fs()) { v = 0.02; }
+    }
+    if (v > 0.001) {
+      var a = (F - fk()) / m;
+      v += a * dt;
+      if (v < 0) v = 0;
+      /* 时间放慢 3 倍只为看得清；加速度、速度读数仍是真实值 */
+      var SLOW = 0.32;
+      xPix += v * 62 * dt * SLOW;
+      travel += v * dt * SLOW;
+      var laneRightPx = (showGraph ? W * 0.56 : W * 0.94);
+      if (xPix > laneRightPx - 50) {
+        xPix = W * 0.08 + 60;
+      }
+    }
+  }
+
+  function needsAnim() {
+    return autoOn || v > 0.001;
+  }
+
+  function loop(ts) {
+    rafId = null;
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    step(dt);
+    draw();
+    if (needsAnim()) {
+      rafId = requestAnimationFrame(loop);
+    } else {
+      lastTs = 0;
+    }
+  }
+
+  function kick() {
+    if (rafId === null) rafId = requestAnimationFrame(loop);
+  }
+
+  /* ---------- 事件 ---------- */
+  document.getElementById('fRange').addEventListener('input', function (e) {
+    F = parseFloat(e.target.value);
+    draw();
+    kick();
+  });
+  document.getElementById('gRange').addEventListener('input', function (e) {
+    G = parseFloat(e.target.value);
+    draw();
+  });
+  document.getElementById('surfSel').addEventListener('change', function (e) {
+    surf = e.target.value;
+    v = 0;
+    draw();
+  });
+  document.getElementById('showForce').addEventListener('change', function (e) {
+    showForce = e.target.checked; draw();
+  });
+  document.getElementById('showGraph').addEventListener('change', function (e) {
+    showGraph = e.target.checked; draw();
+  });
+
+  autoBtn.addEventListener('click', function () {
+    autoOn = !autoOn;
+    if (autoOn) {
+      F = 0;
+      v = 0;
+      travel = 0;
+      xPix = W * 0.08 + 60;
+      document.getElementById('fRange').value = 0;
+    }
+    paintBtns();
+    kick();
+  });
+
+  resetBtn.addEventListener('click', function () {
+    autoOn = false; F = 0; v = 0; travel = 0;
+    xPix = 0;
+    document.getElementById('fRange').value = 0;
+    paintBtns(); draw();
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', draw);
+
+  paintBtns();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
