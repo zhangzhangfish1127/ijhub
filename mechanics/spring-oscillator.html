@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>弹簧振子 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td:first-child { white-space: nowrap; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>弹簧振子</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table">
+    <caption>振子在各位置的能量分布</caption>
+    <thead><tr><th scope="col">位置</th><th scope="col">能量</th></tr></thead>
+    <tbody>
+      <tr data-case="far"><td>最远点</td><td>Ep 最大，v = 0</td></tr>
+      <tr data-case="eq"><td>平衡位置</td><td>Ep = 0，v 最大</td></tr>
+      <tr data-case="mid"><td>任意位置</td><td>Ep + Ek 恒定</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+  <label>振幅 A = <span class="val" id="aVal">8.0</span> cm
+    <input type="range" id="aRange" min="2" max="15" value="8" step="0.5">
+  </label>
+  <label>劲度系数 k = <span class="val" id="kVal">20</span> N/m
+    <input type="range" id="kRange" min="5" max="80" value="20" step="1">
+  </label>
+  <label>质量 m = <span class="val" id="mVal">1.0</span> kg
+    <input type="range" id="mRange" min="0.2" max="5" value="1" step="0.1">
+  </label>
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0;">
+  <div class="sub">播放</div>
+  <label>速度 = <span id="speedVal">1.0</span>×
+    <input type="range" id="speedRange" min="0.1" max="3" value="1" step="0.1">
+  </label>
+  <div class="btn-row">
+    <button id="playBtn"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="弹簧振子演示：滑块在弹簧弹力作用下于平衡位置附近往复运动，底部为位移随时间变化的正弦曲线" aria-describedby="cvDesc"></canvas>
+    <div class="legend">
+      <span>Ep 弹性势能</span>
+      <span>Ek 动能</span>
+      <span>x–t 曲线</span>
+      <span>F 为回复力，方向总指向平衡位置</span>
+    </div>
+    <div id="srLive" class="sr-only" aria-live="polite"></div>
+    <p id="cvDesc" class="sr-only">弹簧振子演示动画的文字说明</p>
+    <div class="hint">回复力 F = −kx，位移越大、弹簧拉得越长，力越大且总指向平衡位置</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  if (window.IJCanvas) IJCanvas.adapt(ctx);
+  var W = 0, H = 0;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  var playBtn = document.getElementById('playBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  playBtn.innerHTML = IJIcon.svg('play', 14) + '<span>播放</span>';
+  resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span>重置</span>';
+  function setPlayLabel(txt, icon) { playBtn.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>'; }
+
+  var A = 8;          /* 振幅 cm */
+  var k = 20;         /* 劲度系数 N/m */
+  var m = 1.0;        /* 质量 kg */
+  var t = 0;
+  var playing = false, rafId = null, lastTs = 0;
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function dark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  function omega() { return Math.sqrt(k / m); }
+  function state() {
+    var w = omega();
+    var xCm = A * Math.cos(w * t);
+    var vCm = -A * w * Math.sin(w * t);
+    var xM = xCm / 100, vM = vCm / 100;
+    var Ep = 0.5 * k * xM * xM;
+    var Ek = 0.5 * m * vM * vM;
+    var total = 0.5 * k * (A / 100) * (A / 100);
+    /* 回复力 F = -kx，单位 N */
+    var F = -k * xM;
+    return { x: xCm, v: vCm, Ep: Ep, Ek: Ek, total: total, w: w, F: F };
+  }
+
+  function text(str, x, y, color, size, align, weight) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = (weight || '500') + ' ' + (size || 12) + 'px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+  function arrow(x1, y1, x2, y2, color, w) {
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var hd = 8;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = w || 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hd * Math.cos(ang - 0.42), y2 - hd * Math.sin(ang - 0.42));
+    ctx.lineTo(x2 - hd * Math.cos(ang + 0.42), y2 - hd * Math.sin(ang + 0.42));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    var g = gray(), dk = dark(), TH = App.getTheme(), P = IJP.all();
+    var s = state();
+    ctx.clearRect(0, 0, W, H);
+
+    function pick(normal, darkC) {
+      if (g) return '#333333';
+      if (themeName() !== 'normal') return TH.ray1;
+      return dk ? darkC : normal;
+    }
+    var cWall = g ? '#666666' : (dk ? '#9fb2c4' : '#7f8c8d');
+    var cInk = g ? '#111111' : P.ink;
+    var cMuted = g ? '#777777' : P.ink2;
+    var cGuide = g ? '#999999' : (dk ? 'rgba(200,215,230,0.35)' : 'rgba(120,140,160,0.4)');
+    var cSpring = g ? '#444444' : (dk ? '#6cb6f0' : '#3498db');
+    var cBox = g ? '#8a8a8a' : (dk ? '#b98a5a' : '#e67e22');
+    var cEp = pick('#2e86c1', '#6cb6f0');
+    var cEk = pick('#e67e22', '#ffa45b');
+    var cCurve = pick('#27ae60', '#4ade80');
+    var cForce = pick('#c0392b', '#ff8a75');
+
+    var boxH = H * 0.30;
+    var mainH = H - boxH;
+    var compact = W < 560;
+
+    var axisY = mainH * 0.50;
+    var wallX = compact ? W * 0.10 : W * 0.12;
+    var eqX = compact ? W * 0.48 : W * 0.46;
+    var scale = (W * 0.26) / 15;      /* 每 cm 像素，按最大振幅 15cm 定 */
+    var sliderW = compact ? 28 : 34;
+    var sliderH = compact ? 36 : 46;
+
+    /* --- 墙 --- */
+    ctx.save();
+    ctx.fillStyle = cWall;
+    ctx.fillRect(wallX - 16, axisY - 62, 16, 124);
+    ctx.strokeStyle = g ? '#444444' : (dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.6)');
+    ctx.lineWidth = 1;
+    for (var i = 0; i < 13; i++) {
+      ctx.beginPath();
+      ctx.moveTo(wallX - 16, axisY - 62 + i * 10);
+      ctx.lineTo(wallX, axisY - 62 + i * 10 + 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    var sliderX = eqX + s.x * scale;
+
+    /* --- 弹簧 --- */
+    var springStart = wallX;
+    var springEnd = sliderX - sliderW / 2;
+    var springLen = Math.max(10, springEnd - springStart);
+    var coils = 13;
+    ctx.save();
+    ctx.strokeStyle = cSpring;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(springStart, axisY);
+    var step = springLen / (coils * 2);
+    var sx = springStart;
+    for (var c = 0; c < coils * 2; c++) {
+      sx += step;
+      ctx.lineTo(sx, (c % 2 === 0) ? axisY - 13 : axisY + 13);
+    }
+    ctx.lineTo(springEnd, axisY);
+    ctx.stroke();
+    ctx.restore();
+
+    /* --- 滑块 --- */
+    ctx.save();
+    var grd = ctx.createLinearGradient(sliderX - sliderW / 2, 0, sliderX + sliderW / 2, 0);
+    if (g) { grd.addColorStop(0, '#c8c8c8'); grd.addColorStop(1, '#6f6f6f'); }
+    else { grd.addColorStop(0, cBox); grd.addColorStop(1, dk ? '#7a4f2a' : '#c0392b'); }
+    ctx.fillStyle = grd;
+    ctx.fillRect(sliderX - sliderW / 2, axisY - sliderH / 2, sliderW, sliderH);
+    ctx.strokeStyle = g ? '#222222' : (dk ? '#e0b98c' : '#8e44ad');
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(sliderX - sliderW / 2, axisY - sliderH / 2, sliderW, sliderH);
+    ctx.restore();
+
+    /* --- 平衡位置虚线 --- */
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(eqX, axisY - sliderH / 2 - 34);
+    ctx.lineTo(eqX, axisY + sliderH / 2 + 30);
+    ctx.stroke();
+    ctx.restore();
+    text('平衡位置 O', eqX, axisY - sliderH / 2 - 44, cMuted, 11.5, 'center', '600');
+
+    /* --- 位移标注 --- */
+    if (Math.abs(s.x) > 0.3) {
+      var dimY = axisY + sliderH / 2 + 22;
+      ctx.save();
+      ctx.strokeStyle = cForce;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(eqX, dimY);
+      ctx.lineTo(sliderX, dimY);
+      ctx.stroke();
+      ctx.restore();
+      text('x = ' + s.x.toFixed(1) + ' cm', (eqX + sliderX) / 2, dimY + 13, cForce, 11.5, 'center', '700');
+    }
+
+    /* --- 速度箭头 --- */
+    if (Math.abs(s.v) > 0.4) {
+      var dir = s.v > 0 ? 1 : -1;
+      var vLen = Math.min(52, Math.abs(s.v) * 7) + 10;
+      arrow(sliderX + dir * sliderW / 2, axisY - sliderH / 2 - 10,
+            sliderX + dir * (sliderW / 2 + vLen), axisY - sliderH / 2 - 10, cCurve, 2.4);
+      text('v', sliderX + dir * (sliderW / 2 + vLen / 2), axisY - sliderH / 2 - 22,
+           cCurve, 12, 'center', '700');
+    }
+
+    /* --- 回复力箭头：F = -kx，方向总指向平衡位置 --- */
+    if (Math.abs(s.F) > 0.05) {
+      var fLen = Math.min(64, Math.abs(s.F) * 5.5) + 12;
+      var fDir = s.x > 0 ? -1 : 1;      /* 位移向右 → 力向左 */
+      var fy = axisY + sliderH / 2 + 4;
+      arrow(sliderX, fy, sliderX + fDir * fLen, fy, cForce, 2.8);
+      text('F = ' + Math.abs(s.F).toFixed(1) + ' N',
+           sliderX + fDir * (fLen + 6), fy + 13, cForce, 11, fDir > 0 ? 'left' : 'right', '700');
+    }
+
+    /* --- 能量柱 --- */
+    var barsX = W * 0.72;
+    var barW = compact ? W * 0.09 : W * 0.08;
+    var barTop = mainH * 0.20;
+    var barH = mainH * 0.48;
+    var epF = s.total > 0 ? s.Ep / s.total : 0;
+    var ekF = s.total > 0 ? s.Ek / s.total : 0;
+
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1;
+    for (var q = 0; q <= 4; q++) {
+      var yy = barTop + barH * q / 4;
+      ctx.beginPath();
+      ctx.moveTo(barsX - 8, yy);
+      ctx.lineTo(barsX + barW * 2 + 18, yy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawBar(barsX, barTop, barW, barH, epF, cEp, g, dk);
+    drawBar(barsX + barW + 14, barTop, barW, barH, ekF, cEk, g, dk);
+    text('Ep', barsX + barW / 2, barTop + barH + 15, cEp, 12, 'center', '700');
+    text('Ek', barsX + barW + 14 + barW / 2, barTop + barH + 15, cEk, 12, 'center', '700');
+    text((s.Ep * 1000).toFixed(0) + ' mJ', barsX + barW / 2, barTop + barH + 31, cMuted, 10, 'center');
+    text((s.Ek * 1000).toFixed(0) + ' mJ', barsX + barW + 14 + barW / 2, barTop + barH + 31, cMuted, 10, 'center');
+    text('总能量 ' + (s.total * 1000).toFixed(0) + ' mJ', barsX + barW + 7, barTop - 16, cInk, 11, 'center', '600');
+
+    /* --- x-t 曲线 --- */
+    drawCurve(boxH, s, cCurve, cGuide, cMuted, g, dk);
+
+    /* --- 顶部参数 --- */
+    text('A = ' + A.toFixed(1) + ' cm　k = ' + k.toFixed(0) + ' N/m　m = ' + m.toFixed(1) + ' kg',
+         W * 0.02, 14, cMuted, 11.5, 'left');
+
+    highlight(positionKey(s));
+    updateReadout(s);
+  }
+
+  function drawBar(x, y, w, h, frac, color, g, dk) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x, y, w, h);
+    if (frac > 0.001) {
+      var fh = h * Math.min(1, frac);
+      var grd = ctx.createLinearGradient(0, y + h - fh, 0, y + h);
+      if (g) { grd.addColorStop(0, '#cccccc'); grd.addColorStop(1, '#5a5a5a'); }
+      else { grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(255,255,255,0.35)'); }
+      ctx.fillStyle = grd;
+      ctx.fillRect(x + 1, y + h - fh, w - 2, fh);
+    }
+    ctx.restore();
+  }
+
+  function drawCurve(boxH, s, cCurve, cGuide, cMuted, g, dk) {
+    var top = H - boxH + 16;
+    var bottom = H - 20;
+    var left = W * 0.03;
+    var right = W * 0.97;
+    var midY = (top + bottom) / 2;
+
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, midY);
+    ctx.lineTo(right, midY);
+    ctx.moveTo(left, top);
+    ctx.lineTo(left, bottom);
+    ctx.stroke();
+    ctx.restore();
+
+    text('x', left - 6, top + 6, cMuted, 11, 'right');
+    text('t', right, midY + 14, cMuted, 11, 'right');
+    text('+' + A.toFixed(0) + ' cm', left + 4, top + 8, cMuted, 10, 'left');
+    text('−' + A.toFixed(0) + ' cm', left + 4, bottom - 8, cMuted, 10, 'left');
+
+    var now = t;
+    var span = Math.min(6, Math.max(3, now));
+    var t0 = Math.max(0, now - span);
+    /* 右对齐：曲线末端永远贴着右边界，刚播放时不会空掉半个坐标区 */
+    var usable = right - left - 26;
+    var px = function (tt) { return right - (now - tt) / span * usable; };
+    var py = function (xc) { return midY - (xc / A) * (bottom - top) / 2 * 0.88; };
+
+    ctx.save();
+    ctx.strokeStyle = cCurve;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    var started = false;
+    for (var tt = t0; tt <= now; tt += 0.02) {
+      var xc = A * Math.cos(omega() * tt);
+      var X = px(tt), Y = py(xc);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else { ctx.lineTo(X, Y); }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = g ? '#000000' : cCurve;
+    ctx.beginPath();
+    ctx.arc(px(now), py(s.x), 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    text('x–t 曲线（位移随时间按余弦规律变化）', left + 4, top - 13, cMuted, 11, 'left');
+  }
+
+  function positionKey(s) {
+    var r = Math.abs(s.x) / A;
+    if (r > 0.86) return 'far';
+    if (r < 0.16) return 'eq';
+    return 'mid';
+  }
+
+  function highlight(c) {
+    var rows = document.querySelectorAll('.case-table tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-case') === c);
+    }
+  }
+
+  var lastKey = '';
+  function updateReadout(s) {
+    var key = [s.x.toFixed(3), t.toFixed(2), A, k, m].join('|');
+    if (key === lastKey) return;
+    lastKey = key;
+
+    var T = 2 * Math.PI * Math.sqrt(m / k);
+    var html = '';
+    html += '位移 x = <b>' + s.x.toFixed(2) + '</b> cm　速度 v = <b>' + s.v.toFixed(2) + '</b> cm/s<br>';
+    html += '回复力 F = −kx = <b>' + s.F.toFixed(2) + '</b> N（指向平衡位置）<br>';
+    html += 'Ep = <b>' + (s.Ep * 1000).toFixed(1) + '</b> mJ　Ek = <b>' + (s.Ek * 1000).toFixed(1) + '</b> mJ<br>';
+    html += '周期 T = 2π√(m/k) = <span class="hl">' + T.toFixed(2) + '</span> s<br>';
+    html += '<span style="color:var(--ink-3)">T 只由 m 和 k 决定，与振幅 A 无关</span><br>';
+    html += '<span class="ok">Ep + Ek = ' + ((s.Ep + s.Ek) * 1000).toFixed(1) + ' mJ（守恒）</span>';
+    document.getElementById('readout').innerHTML = html;
+
+    document.getElementById('aVal').textContent = A.toFixed(1);
+    document.getElementById('kVal').textContent = k.toFixed(0);
+    document.getElementById('mVal').textContent = m.toFixed(1);
+    document.getElementById('aRange').value = A;
+    document.getElementById('kRange').value = k;
+    document.getElementById('mRange').value = m;
+  }
+
+  function announce() {
+    var s = state();
+    var T = 2 * Math.PI * Math.sqrt(m / k);
+    var msg = '振幅 ' + A.toFixed(1) + ' 厘米，劲度系数 ' + k.toFixed(0) +
+      ' 牛每米，质量 ' + m.toFixed(1) + ' 千克。周期 ' + T.toFixed(2) +
+      ' 秒。当前位移 ' + s.x.toFixed(1) + ' 厘米，回复力 ' + Math.abs(s.F).toFixed(1) +
+      ' 牛，方向指向平衡位置。';
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  document.getElementById('aRange').addEventListener('input', function(e) {
+    A = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('aRange').addEventListener('change', announce);
+  document.getElementById('kRange').addEventListener('input', function(e) {
+    k = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('kRange').addEventListener('change', announce);
+  document.getElementById('mRange').addEventListener('input', function(e) {
+    m = parseFloat(e.target.value); t = 0; draw();
+  });
+  document.getElementById('mRange').addEventListener('change', announce);
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    lastTs = 0;
+    setPlayLabel('播放', 'play');
+    playBtn.setAttribute('aria-pressed', 'false');
+  }
+
+  function tick(ts) {
+    if (!playing) return;
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    var spd = parseFloat(document.getElementById('speedRange').value);
+    t += dt * spd;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  playBtn.addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); return; }
+    playing = true;
+    lastTs = 0;
+    setPlayLabel('暂停', 'pause');
+    playBtn.setAttribute('aria-pressed', 'true');
+    rafId = requestAnimationFrame(tick);
+  });
+
+  resetBtn.addEventListener('click', function() {
+    t = 0; stopPlay(); draw(); announce();
+    IJToast.show('已回到最远点', 1400);
+  });
+
+  window.addEventListener('themechange', function() { draw(); });
+  window.addEventListener('modechange', function() { draw(); });
+  window.addEventListener('resize', function() { fit(); draw(); });
+
+  fit();
+  draw();
+  announce();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
