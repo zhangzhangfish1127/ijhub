@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>压强 · ijhub 初中学习站</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td { white-space: nowrap; }
+  .case-table td:first-child { width: 40px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>压强</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>同一块砖，三种放法</caption>
+    <thead><tr><th scope="col">放法</th><th scope="col">受力面积</th><th scope="col">压强</th></tr></thead>
+    <tbody>
+      <tr data-case="flat" class="active"><td>平放</td><td id="s1">288 cm²</td><td id="p1">—</td></tr>
+      <tr data-case="side"><td>侧放</td><td id="s2">144 cm²</td><td id="p2">—</td></tr>
+      <tr data-case="up"><td>竖放</td><td id="s3">72 cm²</td><td id="p3">—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>压力 F = <span class="val" id="fVal">100</span> N
+    <input type="range" id="fRange" min="20" max="600" value="100" step="10"
+           aria-label="压力，单位牛">
+  </label>
+
+  <div class="row" style="margin-top:10px">
+    <input type="checkbox" id="showDepth" checked>
+    <label for="showDepth" style="margin:0">显示陷入深度标尺</label>
+  </div>
+  <div class="row">
+    <input type="checkbox" id="showArrow" checked>
+    <label for="showArrow" style="margin:0">显示压力箭头</label>
+  </div>
+
+  <div class="btn-row" style="margin-top:10px">
+    <button id="animBtn" type="button"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary" type="button"></button>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img"
+            aria-label="压强演示：同一块砖分别平放、侧放、竖放压在沙地上，受力面积越小陷入越深"></canvas>
+    <p id="srAlt" class="sr-only">压强演示。同一块砖平放、侧放、竖放，受力面积依次减半，压强依次加倍。</p>
+    <div class="legend">
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#c0392b;margin-right:5px;vertical-align:middle"></i>砖块</span>
+      <span><i style="display:inline-block;width:12px;height:2px;background:#2980b9;margin-right:5px;vertical-align:middle"></i>压力 F</span>
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#d9b98c;margin-right:5px;vertical-align:middle"></i>沙地</span>
+    </div>
+    <div class="hint">同一块砖，立起来以后受力面积只剩 1/4，压强变成 4 倍，陷得最深</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  document.getElementById('backLink').innerHTML =
+    IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+  var animBtn = document.getElementById('animBtn');
+  var resetBtn = document.getElementById('resetBtn');
+
+  var F = 100;
+  var showDepth = true;
+  var showArrow = true;
+  var anim = false;
+  var animT = 0;
+  var rafId = null, lastTs = 0;
+
+  /* 砖：24 × 12 × 6 cm，体积 1728 cm³ 不变 */
+  var BRICK = { long: 24, wide: 12, high: 6 };
+  var MODES = [
+    { key: 'flat', name: '平放', a: 24 * 12, wPx: 96, hPx: 24, depthCm: 12 },
+    { key: 'side', name: '侧放', a: 24 * 6,  wPx: 96, hPx: 48, depthCm: 6 },
+    { key: 'up',   name: '竖放', a: 12 * 6,  wPx: 48, hPx: 96, depthCm: 6 }
+  ];
+
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function isDark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* 沙子颗粒只生成一次，拖动滑块时不会抖动 */
+  var sandGrain = [];
+  var sandSeed = 20260408;
+  function buildSand() {
+    sandGrain = [];
+    var seed = sandSeed;
+    function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var n = Math.round(W * 3.2);
+    for (var i = 0; i < n; i++) {
+      sandGrain.push({
+        x: rnd() * W,
+        y: rnd(),
+        r: 0.9 + rnd() * 1.9,
+        a: 0.10 + rnd() * 0.22
+      });
+    }
+  }
+
+  function paintBtns() {
+    animBtn.innerHTML = IJIcon.svg(anim ? 'pause' : 'play', 14) +
+      '<span data-label>' + (anim ? '暂停' : '加重演示') + '</span>';
+    resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span data-label>重置</span>';
+  }
+
+  function sinkPx(p) {
+    /* 压强映射到陷入深度：13889 Pa 约 40px */
+    return Math.min(H * 0.24, p * 0.0056);
+  }
+
+  function draw() {
+    fit();
+    if (!sandGrain.length) buildSand();
+    ctx.clearRect(0, 0, W, H);
+    var P = IJP.all();
+    var showG = gray();
+
+    var sandTop = H * 0.46;
+    var sandBottom = H * 0.80;      /* 底部留白放标签 */
+    var baseY = sandTop;
+
+    /* ---- 沙地 ---- */
+    ctx.save();
+    var sg = ctx.createLinearGradient(0, sandTop, 0, sandBottom);
+    if (isDark()) { sg.addColorStop(0, '#4a3d2c'); sg.addColorStop(1, '#2a2219'); }
+    else { sg.addColorStop(0, '#e8d4b0'); sg.addColorStop(1, '#c9ab7d'); }
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, sandTop, W, sandBottom - sandTop);
+
+    /* 沙层底边 */
+    ctx.strokeStyle = isDark() ? '#5a4a35' : '#b89768';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, sandBottom);
+    ctx.lineTo(W, sandBottom);
+    ctx.stroke();
+
+    for (var i = 0; i < sandGrain.length; i++) {
+      var g = sandGrain[i];
+      var gy = sandTop + g.y * (sandBottom - sandTop);
+      ctx.fillStyle = isDark() ? 'rgba(255,235,200,' + (g.a * 0.38).toFixed(3) + ')'
+                               : 'rgba(120,95,60,' + g.a + ')';
+      ctx.beginPath();
+      ctx.arc(g.x, gy, g.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = isDark() ? '#6b5a42' : '#b89768';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, sandTop);
+    ctx.lineTo(W, sandTop);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 原始沙面参考线 ---- */
+    ctx.save();
+    ctx.strokeStyle = isDark() ? 'rgba(255,235,200,0.35)' : 'rgba(120,95,60,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    ctx.lineTo(W, baseY);
+    ctx.stroke();
+    ctx.restore();
+
+    /* ---- 三种放法 ---- */
+    var cols = [W * 0.20, W * 0.50, W * 0.80];
+    var results = [];
+
+    var scalePx = Math.min(4.0, (W * 0.22) / 96);   /* 每像素对应的砖尺寸比例 */
+
+    for (var mi = 0; mi < MODES.length; mi++) {
+      var m = MODES[mi];
+      var area = m.a / 10000;                        /* cm² → m² */
+      var p = F / area;
+      var sink = sinkPx(p);
+      results.push({ mode: m, area: area, p: p, sink: sink });
+
+      var cx = cols[mi];
+      var bw = m.wPx * scalePx;
+      var bh = m.hPx * scalePx;
+      var top = baseY + sink - bh;
+
+      /* 沙面被压出的凹坑 */
+      ctx.save();
+      ctx.fillStyle = isDark() ? '#3a3025' : '#c0a273';
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + sink * 0.55, bw * 0.62, 7 + sink * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      /* 砖块（上下有高光/暗部的立体感） */
+      ctx.save();
+      var bgr = ctx.createLinearGradient(cx - bw / 2, top, cx + bw / 2, top + bh);
+      if (showG) { bgr.addColorStop(0, '#cfcfcf'); bgr.addColorStop(1, '#6f6f6f'); }
+      else { bgr.addColorStop(0, '#e05c4a'); bgr.addColorStop(1, '#96261a'); }
+      ctx.fillStyle = bgr;
+      ctx.fillRect(cx - bw / 2, top, bw, bh);
+      ctx.strokeStyle = showG ? '#4a4a4a' : '#7a1c12';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - bw / 2, top, bw, bh);
+
+      /* 砖面上的分隔线，强调是「同一块砖」 */
+      ctx.strokeStyle = isDark() ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 1;
+      for (var k = 1; k < 3; k++) {
+        var yy = top + (bh / 3) * k;
+        ctx.beginPath();
+        ctx.moveTo(cx - bw / 2 + 3, yy);
+        ctx.lineTo(cx + bw / 2 - 3, yy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 压力箭头 */
+      if (showArrow) {
+        var ax = cx;
+        var aTop = top - 46;
+        var blue = showG ? '#000000' : '#2980b9';
+        ctx.save();
+        ctx.strokeStyle = blue;
+        ctx.fillStyle = blue;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ax, aTop);
+        ctx.lineTo(ax, top - 8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ax, top - 2);
+        ctx.lineTo(ax - 7, top - 15);
+        ctx.lineTo(ax + 7, top - 15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = '700 11px system-ui,-apple-system,sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('F', ax, aTop - 3);
+        ctx.restore();
+      }
+
+      /* 陷入深度标尺 */
+      if (showDepth && sink > 1) {
+        ctx.save();
+        ctx.strokeStyle = showG ? '#000000' : '#8e44ad';
+        ctx.lineWidth = 1.4;
+        var dx = cx + bw / 2 + 14;
+        ctx.beginPath();
+        ctx.moveTo(dx, baseY);
+        ctx.lineTo(dx, baseY + sink);
+        ctx.moveTo(dx - 4, baseY); ctx.lineTo(dx + 4, baseY);
+        ctx.moveTo(dx - 4, baseY + sink); ctx.lineTo(dx + 4, baseY + sink);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* 标签 */
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = P.ink;
+      ctx.font = '700 13px system-ui,-apple-system,sans-serif';
+      ctx.fillText(m.name, cx, H - 74);
+      ctx.fillStyle = P.ink2;
+      ctx.font = '11px system-ui,-apple-system,sans-serif';
+      ctx.fillText('S = ' + (m.a) + ' cm²', cx, H - 54);
+      ctx.fillStyle = showG ? '#000000' : '#c0392b';
+      ctx.font = '700 12px system-ui,-apple-system,sans-serif';
+      ctx.fillText('p = ' + (p / 1000).toFixed(1) + ' kPa', cx, H - 34);
+      ctx.restore();
+    }
+
+    /* ---- 侧栏表格 ---- */
+    document.getElementById('p1').textContent = (results[0].p / 1000).toFixed(1) + ' kPa';
+    document.getElementById('p2').textContent = (results[1].p / 1000).toFixed(1) + ' kPa';
+    document.getElementById('p3').textContent = (results[2].p / 1000).toFixed(1) + ' kPa';
+
+    document.querySelectorAll('.case-table tbody tr').forEach(function (tr) {
+      tr.classList.toggle('active', tr.dataset.case === 'up');
+    });
+
+    document.getElementById('fVal').textContent = F.toFixed(0);
+    document.getElementById('fRange').value = F;
+
+    var out = '';
+    out += '压力 F = <b>' + F.toFixed(0) + '</b> N（三种放法相同）<br>';
+    out += '平放：S = 288 cm²　p = <b>' + (results[0].p / 1000).toFixed(1) + '</b> kPa<br>';
+    out += '侧放：S = 144 cm²　p = <b>' + (results[1].p / 1000).toFixed(1) + '</b> kPa<br>';
+    out += '竖放：S = 72 cm²　p = <b class="hl">' + (results[2].p / 1000).toFixed(1) + '</b> kPa<br>';
+    out += '<span class="ok">受力面积缩小到 1/4，压强就变成 4 倍</span>';
+    out += '<br><span style="color:var(--ink-3)">增大压强：减小受力面积（刀刃、钉尖、针头）<br>减小压强：增大受力面积（书包宽背带、坦克履带、地基）</span>';
+    document.getElementById('readout').innerHTML = out;
+
+    document.getElementById('srAlt').textContent =
+      '压强演示。压力 ' + F.toFixed(0) + ' 牛。平放压强 ' + (results[0].p / 1000).toFixed(1) +
+      ' 千帕，侧放 ' + (results[1].p / 1000).toFixed(1) + ' 千帕，竖放 ' +
+      (results[2].p / 1000).toFixed(1) + ' 千帕，竖放陷入最深。';
+  }
+
+  /* ---- 加重演示 ---- */
+  function loop(ts) {
+    rafId = null;
+    if (!anim) { lastTs = 0; return; }
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    animT += dt;
+    var phase = (animT % 4) / 4;
+    /* 0→1 加重，1→2 保持，2→3 减重 */
+    var k;
+    if (phase < 0.5) k = phase / 0.5;
+    else k = 1;
+    F = 100 + k * 400;
+    document.getElementById('fRange').value = F;
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.getElementById('fRange').addEventListener('input', function (e) {
+    F = parseFloat(e.target.value);
+    anim = false; paintBtns();
+    draw();
+  });
+  document.getElementById('showDepth').addEventListener('change', function (e) {
+    showDepth = e.target.checked; draw();
+  });
+  document.getElementById('showArrow').addEventListener('change', function (e) {
+    showArrow = e.target.checked; draw();
+  });
+  animBtn.addEventListener('click', function () {
+    anim = !anim;
+    animT = 0;
+    paintBtns();
+    if (anim && !rafId) rafId = requestAnimationFrame(loop);
+  });
+  resetBtn.addEventListener('click', function () {
+    anim = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null; lastTs = 0;
+    F = 100; animT = 0;
+    document.getElementById('fRange').value = 100;
+    paintBtns(); draw();
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function () { sandGrain = []; draw(); });
+
+  paintBtns();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
