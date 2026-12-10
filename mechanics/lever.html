@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>杠杆平衡 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side select {
+    width: 100%; padding: 6px 8px; margin-top: 4px; font-size: 13px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel); color: var(--ink);
+  }
+  .lab-side .sub { font-size: 13px; color: var(--ink-3); margin: 0 0 6px; }
+  .lab-side .val { color: var(--danger); font-weight: 600; }
+  .lab-side .row label { margin: 0; }
+  .case-table td:first-child { width: 34px; text-align: center; }
+  .case-table th:first-child { white-space: nowrap; text-align: center; }
+  .case-table td:nth-child(2) { white-space: nowrap; }
+  .readout .hl { color: var(--danger); font-weight: 700; }
+  .readout .ok { color: var(--ok); font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-row button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>杠杆平衡</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>三种杠杆的力矩关系对照</caption>
+    <thead><tr><th scope="col">情况</th><th scope="col">条件</th><th scope="col">现象</th></tr></thead>
+    <tbody>
+      <tr data-case="left" class="active"><td>1</td><td>F₁L₁ &gt; F₂L₂</td><td>左端下沉</td></tr>
+      <tr data-case="balance"><td>2</td><td>F₁L₁ = F₂L₂</td><td>杠杆平衡</td></tr>
+      <tr data-case="right"><td>3</td><td>F₁L₁ &lt; F₂L₂</td><td>右端下沉</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="typeSel" class="sub">杠杆类型</label>
+  <select id="typeSel">
+    <option value="free" selected>自由调节</option>
+    <option value="save">省力杠杆（动力臂长）</option>
+    <option value="equal">等臂杠杆（两臂相等）</option>
+    <option value="effort">费力杠杆（动力臂短）</option>
+  </select>
+
+  <div class="sub" style="margin-top:12px">左侧 · 动力</div>
+  <label>F₁ = <span class="val" id="f1Val">5.0</span> N
+    <input type="range" id="f1Range" min="1" max="10" value="5" step="0.5">
+  </label>
+  <label>挂点到支点 L₁ = <span class="val" id="l1Val">20.0</span> cm
+    <input type="range" id="l1Range" min="4" max="30" value="20" step="0.5">
+  </label>
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0;">
+
+  <div class="sub">右侧 · 阻力</div>
+  <label>F₂ = <span class="val" id="f2Val">5.0</span> N
+    <input type="range" id="f2Range" min="1" max="10" value="5" step="0.5">
+  </label>
+  <label>挂点到支点 L₂ = <span class="val" id="l2Val">20.0</span> cm
+    <input type="range" id="l2Range" min="4" max="30" value="20" step="0.5">
+  </label>
+
+  <div class="btn-row" style="margin-top:12px">
+    <button id="balanceBtn"></button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button id="resetBtn" class="secondary"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+</aside>
+
+<main class="lab-main" id="main-content">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="杠杆平衡演示：支点两侧挂有钩码，虚线标出支点到力的作用线的垂直距离即力臂" aria-describedby="cvDesc"></canvas>
+    <div class="legend">
+      <span><i style="width:12px;height:2px;background:var(--brand-ink)"></i>动力臂 L₁</span>
+      <span><i style="width:12px;height:2px;background:var(--danger)"></i>阻力臂 L₂</span>
+      <span><i style="width:12px;height:0;border-top:2px dashed var(--ink-3)"></i>力的作用线</span>
+    </div>
+    <div id="srLive" class="sr-only" aria-live="polite"></div>
+    <p id="cvDesc" class="sr-only">杠杆演示动画的文字说明</p>
+    <div class="hint">拖滑块改变力和挂点位置，注意力臂是支点到力的作用线的垂直距离</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../about.html">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  var balanceBtn = document.getElementById('balanceBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  balanceBtn.innerHTML = IJIcon.svg('reset', 14) + '<span>自动配平</span>';
+  resetBtn.innerHTML = IJIcon.svg('reset', 14) + '<span>重置</span>';
+
+  var F1 = 5, L1 = 20, F2 = 5, L2 = 20;
+  var ARM_MAX = 30;
+  var preset = 'free';
+  var lastCase = 'balance';
+
+  function themeName() { return App.getThemeName ? App.getThemeName() : 'normal'; }
+  function gray() { return themeName() === 'achromatopsia'; }
+  function dark() { return window.IJP ? IJP.isDark() : false; }
+
+  function fit() {
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+  }
+
+  /* 杆与水平方向的夹角（度），正数表示左端下沉。
+     倾斜只是「不平衡会朝这边转」的示意：两侧力矩同乘 cosθ，
+     所以倾斜方向只由 F·L 的大小决定，与倾角本身无关。 */
+  function tiltDeg() {
+    var dM = F1 * L1 - F2 * L2;
+    if (Math.abs(dM) < 0.5) return 0;
+    /* canvas 里正角度是顺时针（左端上升），要让 M1 大时左端下沉，必须取负 */
+    return -Math.max(-14, Math.min(14, dM / 7));
+  }
+  function moment1() { return F1 * L1; }
+  function moment2() { return F2 * L2; }
+  function arm1() { return L1 * Math.cos(tiltDeg() * Math.PI / 180); }
+  function arm2() { return L2 * Math.cos(tiltDeg() * Math.PI / 180); }
+  function stateKey() {
+    var dM = moment1() - moment2();
+    if (Math.abs(dM) < 0.5) return 'balance';
+    return dM > 0 ? 'left' : 'right';
+  }
+
+  function layout() {
+    var ppc = Math.min(W * 0.42 / ARM_MAX, H * 0.32 / ARM_MAX);
+    var compact = W < 560;
+    return { ox: W * 0.5, oy: compact ? H * 0.38 : H * 0.40, ppc: ppc, compact: compact };
+  }
+
+  function text(str, x, y, color, size, align, weight) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = (weight || '500') + ' ' + (size || 12) + 'px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+  function arrowHead(x, y, ang, color, size) {
+    var h = size || 7;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - h * Math.cos(ang - 0.42), y - h * Math.sin(ang - 0.42));
+    ctx.lineTo(x - h * Math.cos(ang + 0.42), y - h * Math.sin(ang + 0.42));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  function dimLine(x1, y1, x2, y2, color, label, side) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    arrowHead(x2, y2, ang, color, 7);
+    arrowHead(x1, y1, ang + Math.PI, color, 7);
+    ctx.restore();
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + (side === 'below' ? 13 : -13);
+    text(label, mx, my, color, 12, 'center', '700');
+  }
+  function rightAngle(x, y, dirX, dirY, color) {
+    var s = 9;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x + dirX * s, y);
+    ctx.lineTo(x + dirX * s, y + dirY * s);
+    ctx.lineTo(x, y + dirY * s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    var g = gray(), dk = dark(), TH = App.getTheme(), P = IJP.all();
+    var L = layout();
+    ctx.clearRect(0, 0, W, H);
+
+    var cBar = g ? '#444444' : (dk ? '#8b9cb0' : '#5d6d7e');
+    var cMetal = g ? '#666666' : P.metal;
+    var cInk = g ? '#111111' : P.ink;
+    var cMuted = g ? '#777777' : P.ink2;
+    var cGuide = g ? '#999999' : (dk ? 'rgba(200,215,230,0.45)' : 'rgba(120,140,160,0.5)');
+    var cArm1 = g ? '#000000' : (dk ? TH.ray1 : '#2e86c1');
+    var cArm2 = g ? '#000000' : (dk ? TH.ray2 : '#c0392b');
+
+    var th = tiltDeg() * Math.PI / 180;
+    var cos = Math.cos(th), sin = Math.sin(th);
+    var ox = L.ox, oy = L.oy, ppc = L.ppc;
+    var halfPx = ARM_MAX * ppc;
+
+    var groundY = H * 0.94;
+    ctx.save();
+    ctx.strokeStyle = cMetal;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(ox, groundY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ox - W * 0.055, groundY);
+    ctx.lineTo(ox + W * 0.055, groundY);
+    ctx.stroke();
+
+    ctx.fillStyle = g ? '#333333' : (dk ? '#a9bccd' : '#34495e');
+    ctx.beginPath();
+    ctx.moveTo(ox, oy - 4);
+    ctx.lineTo(ox - 10, oy + 13);
+    ctx.lineTo(ox + 10, oy + 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(th);
+    ctx.fillStyle = cBar;
+    ctx.fillRect(-halfPx, -4, halfPx * 2, 8);
+    ctx.strokeStyle = g ? '#222222' : (dk ? 'rgba(230,240,250,0.45)' : 'rgba(40,60,80,0.35)');
+    ctx.lineWidth = 1;
+    for (var t = -ARM_MAX; t <= ARM_MAX; t += 5) {
+      if (t === 0) continue;
+      var tx = t * ppc;
+      ctx.beginPath();
+      ctx.moveTo(tx, -4);
+      ctx.lineTo(tx, 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* 与 ctx.rotate 保持同一变换：(x,0) → (ox + x·cosθ, oy + x·sinθ) */
+    var p1x = ox - L1 * cos * ppc, p1y = oy - L1 * sin * ppc;
+    var p2x = ox + L2 * cos * ppc, p2y = oy + L2 * sin * ppc;
+
+    /* 作用线延长到力臂标注线下方，让标注两端都落在作用线上 */
+    var armY = oy + 118;
+    ctx.save();
+    ctx.strokeStyle = cGuide;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(p1x, p1y - 26);
+    ctx.lineTo(p1x, armY + 14);
+    ctx.moveTo(p2x, p2y - 26);
+    ctx.lineTo(p2x, armY + 14);
+    ctx.stroke();
+    ctx.restore();
+
+    /* 力臂：与杆平行的一条双箭头，长度就是支点到作用线的垂直距离。
+       作用线竖直 ⇒ 水平距离处处相等，所以标注线放在杆下方仍然准确。 */
+    dimLine(ox, armY, p1x, armY, cArm1, 'L₁ = ' + arm1().toFixed(1) + ' cm', 'below');
+    dimLine(ox, armY, p2x, armY, cArm2, 'L₂ = ' + arm2().toFixed(1) + ' cm', 'below');
+
+    /* 直角符号：水平边朝支点，竖直边沿作用线向上 */
+    rightAngle(p1x, armY, (p1x > ox ? -1 : 1), -1, cArm1);
+    rightAngle(p2x, armY, (p2x > ox ? -1 : 1), -1, cArm2);
+
+    text('O', ox - 14, oy + 20, cInk, 13, 'center', '700');
+
+    drawLoad(p1x, p1y, F1, cArm1, 'F₁', g, dk);
+    drawLoad(p2x, p2y, F2, cArm2, 'F₂', g, dk);
+
+    text(leverType(), W * 0.5, H * 0.06, cInk, 14, 'center', '700');
+    if (L.compact) {
+      text('L₁ ' + L1.toFixed(0) + ' cm · L₂ ' + L2.toFixed(0) + ' cm', W * 0.5, H * 0.115, cMuted, 11, 'center');
+    } else {
+      text('力臂 ≠ 挂点到支点的距离：杆倾斜时 L臂 = L·cosθ', W * 0.5, H * 0.115, cMuted, 12, 'center');
+    }
+
+    highlight(lastCase);
+    updateReadout();
+  }
+
+  function drawLoad(px, py, F, color, label, g, dk) {
+    var w = 16 + F * 1.6;
+    var hh = 14 + F * 1.4;
+    var hang = 15;
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px, py + hang);
+    ctx.stroke();
+
+    var bx = px - w / 2, by = py + hang;
+    var grd = ctx.createLinearGradient(bx, by, bx + w, by + hh);
+    if (g) { grd.addColorStop(0, '#dddddd'); grd.addColorStop(1, '#9a9a9a'); }
+    else if (dk) { grd.addColorStop(0, 'rgba(255,255,255,0.22)'); grd.addColorStop(1, 'rgba(255,255,255,0.06)'); }
+    else { grd.addColorStop(0, 'rgba(255,255,255,0.55)'); grd.addColorStop(1, 'rgba(0,0,0,0.05)'); }
+    ctx.fillStyle = grd;
+    ctx.fillRect(bx, by, w, hh);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, w, hh);
+
+    var aLen = 12 + F * 2.2;
+    var ay = by + hh;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(px, ay);
+    ctx.lineTo(px, ay + aLen);
+    ctx.stroke();
+    arrowHead(px, ay + aLen, Math.PI / 2, color, 8);
+
+    text(label + ' = ' + F.toFixed(1) + ' N', px + 9, ay + aLen * 0.62, g ? '#000000' : color, 12, 'left', '700');
+    ctx.restore();
+  }
+
+  function leverType() {
+    if (arm1() > arm2() + 0.4) return '省力杠杆：动力臂 > 阻力臂，省力但费距离';
+    if (arm1() < arm2() - 0.4) return '费力杠杆：动力臂 < 阻力臂，费力但省距离';
+    return '等臂杠杆：两力臂相等，既不省力也不省距离';
+  }
+
+  var lastKey = '';
+  function updateReadout() {
+    var M1 = moment1(), M2 = moment2();
+    var key = [F1, L1, F2, L2, arm1().toFixed(1), arm2().toFixed(1)].join('|');
+    if (key === lastKey) return;
+    lastKey = key;
+
+    var st = stateKey();
+    var stTxt = st === 'balance' ? '<span class="ok">杠杆平衡</span>'
+              : st === 'left' ? '<span class="hl">左端下沉</span>'
+              : '<span class="hl">右端下沉</span>';
+
+    var html = '';
+    html += '动力 F₁ = <b>' + F1.toFixed(1) + '</b> N　动力臂 L₁ = <b>' + arm1().toFixed(1) + '</b> cm<br>';
+    html += '<span style="color:var(--ink-3)">（挂点距支点 ' + L1.toFixed(1) + ' cm）</span><br>';
+    html += '阻力 F₂ = <b>' + F2.toFixed(1) + '</b> N　阻力臂 L₂ = <b>' + arm2().toFixed(1) + '</b> cm<br>';
+    html += '<span style="color:var(--ink-3)">（挂点距支点 ' + L2.toFixed(1) + ' cm）</span><br>';
+    html += 'F₁ × L₁ = <b>' + M1.toFixed(1) + '</b> N·cm<br>';
+    html += 'F₂ × L₂ = <b>' + M2.toFixed(1) + '</b> N·cm<br>';
+    html += stTxt;
+    if (st !== 'balance') {
+      html += '<br><span style="color:var(--ink-3)">要平衡需 F₂ = ' + (M1 / arm2()).toFixed(2) + ' N</span>';
+    }
+    document.getElementById('readout').innerHTML = html;
+
+    document.getElementById('f1Val').textContent = F1.toFixed(1);
+    document.getElementById('l1Val').textContent = L1.toFixed(1);
+    document.getElementById('f2Val').textContent = F2.toFixed(1);
+    document.getElementById('l2Val').textContent = L2.toFixed(1);
+    document.getElementById('f1Range').value = F1;
+    document.getElementById('l1Range').value = L1;
+    document.getElementById('f2Range').value = F2;
+    document.getElementById('l2Range').value = L2;
+  }
+
+  function highlight(c) {
+    var rows = document.querySelectorAll('.case-table tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-case') === c);
+    }
+  }
+
+  function announce() {
+    var s = stateKey();
+    var msg = '动力 ' + F1.toFixed(1) + ' 牛，动力臂 ' + arm1().toFixed(1) +
+      ' 厘米；阻力 ' + F2.toFixed(1) + ' 牛，阻力臂 ' + arm2().toFixed(1) +
+      ' 厘米。动力乘动力臂为 ' + moment1().toFixed(1) + '，阻力乘阻力臂为 ' +
+      moment2().toFixed(1) + '，' +
+      (s === 'balance' ? '杠杆平衡。' : (s === 'left' ? '左端下沉。' : '右端下沉。'));
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  function sync() { lastCase = stateKey(); draw(); announce(); }
+
+  document.getElementById('f1Range').addEventListener('input', function(e) {
+    F1 = parseFloat(e.target.value); preset = 'free';
+    document.getElementById('typeSel').value = 'free'; sync();
+  });
+  document.getElementById('l1Range').addEventListener('input', function(e) {
+    L1 = parseFloat(e.target.value); preset = 'free';
+    document.getElementById('typeSel').value = 'free'; sync();
+  });
+  document.getElementById('f2Range').addEventListener('input', function(e) {
+    F2 = parseFloat(e.target.value); preset = 'free';
+    document.getElementById('typeSel').value = 'free'; sync();
+  });
+  document.getElementById('l2Range').addEventListener('input', function(e) {
+    L2 = parseFloat(e.target.value); preset = 'free';
+    document.getElementById('typeSel').value = 'free'; sync();
+  });
+
+  var PRESETS = {
+    save:   { f1: 5, l1: 30, f2: 15, l2: 10 },
+    equal:  { f1: 5, l1: 20, f2: 5,  l2: 20 },
+    effort: { f1: 10, l1: 8, f2: 4,  l2: 20 }
+  };
+
+  document.getElementById('typeSel').addEventListener('change', function(e) {
+    preset = e.target.value;
+    if (preset === 'free') { announce(); return; }
+    var p = PRESETS[preset];
+    F1 = p.f1; L1 = p.l1; F2 = p.f2; L2 = p.l2;
+    sync();
+    var nameMap = { save: '省力杠杆', equal: '等臂杠杆', effort: '费力杠杆' };
+    IJToast.show(nameMap[preset] + '：F₁L₁ = ' + moment1().toFixed(0) + '，F₂L₂ = ' + moment2().toFixed(0), 2200);
+  });
+
+  balanceBtn.addEventListener('click', function() {
+    var need = moment1() / arm2();
+    need = Math.max(1, Math.min(10, need));
+    F2 = Math.round(need * 2) / 2;
+    preset = 'free';
+    document.getElementById('typeSel').value = 'free';
+    sync();
+    IJToast.show('已把 F₂ 调为 ' + F2.toFixed(1) + ' N', 2000);
+  });
+
+  resetBtn.addEventListener('click', function() {
+    F1 = 5; L1 = 20; F2 = 5; L2 = 20; preset = 'free';
+    document.getElementById('typeSel').value = 'free';
+    sync();
+    IJToast.show('已重置为初始状态', 1600);
+  });
+
+  window.addEventListener('themechange', function() { draw(); });
+  window.addEventListener('modechange', function() { draw(); });
+  window.addEventListener('resize', function() { fit(); draw(); });
+
+  fit();
+  draw();
+  announce();
+  IJVersion.render({ page: 1 });
+})();
+</script>
+</body>
+</html>
