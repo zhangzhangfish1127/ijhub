@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>习题 · ijhub 初中全科动态学堂</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .ex-page { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; }
+  .ex-head { text-align: center; margin: 28px 0 26px; }
+  .ex-head h1 { margin: 0 0 8px; font-size: 26px; color: var(--ink); }
+  .ex-head p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+  .ex-card {
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--brand);
+    border-radius: 14px; padding: 20px 22px; text-decoration: none;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .ex-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--brand-bg); }
+  .ex-card h2 { margin: 0 0 8px; font-size: 18px; color: var(--ink); }
+  .ex-card p { margin: 0 0 16px; color: var(--ink-2); font-size: 14px; line-height: 1.7; flex: 1; }
+  .ex-go { color: var(--brand-ink); font-size: 14px; font-weight: 600; }
+  .ex-note { margin: 22px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; text-align: center; }
+</style>
+</head>
+<body>
+  <a class="back" href="../index.html">← 返回主页</a>
+
+  <div class="ex-page">
+    <div class="ex-head">
+      <h1>习题系统</h1>
+      <p>选一个题库开始做题。提交后实时批改，答错的题给出步骤解析，做题记录自动存在本机。</p>
+    </div>
+
+    <div class="ex-grid">
+      <a class="ex-card" href="quiz.html?subject=optic">
+        <h2>光学习题</h2>
+        <p>凸透镜成像、水透镜与投影仪综合题</p>
+        <span class="ex-go">去做题 →</span>
+      </a>
+      <a class="ex-card" href="quiz.html?subject=mechanics">
+        <h2>力学习题</h2>
+        <p>惯性、摩擦力与运动图像综合题</p>
+        <span class="ex-go">去做题 →</span>
+      </a>
+      <a class="ex-card" href="quiz.html?subject=history">
+        <h2>历史题库</h2>
+        <p>八上历史 1-20 课重点背诵</p>
+        <span class="ex-go">去背诵 →</span>
+      </a>
+    </div>
+
+    <p class="ex-note">更多科目题库正在整理中。做题记录可在主页底部「习题」区导出 / 导入。</p>
+  </div>
+
+  <div class="site-footer">
+    <a href="https://github.com/zhangzhangfish1127/ijhub" target="_blank" rel="noopener noreferrer">github</a> • zhangzhangfish
+  </div>
+
+<script src="../shared/common.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJMode) window.IJMode.mountTopbar();
+  if (window.IJMode && window.IJMode.apply) window.IJMode.apply();
+})();
+</script>
+</body>
+</html>
