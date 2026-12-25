@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>404 - 页面走丢了 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="/shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  .error-page {
+    max-width: 600px; margin: 80px auto; text-align: center;
+    background: var(--panel); padding: 50px 30px; border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+    box-sizing: border-box; padding-left: 20px; padding-right: 20px;
+  }
+  .error-code {
+    font-size: 96px; font-weight: 900; color: var(--muted);
+    line-height: 1; margin-bottom: 10px; letter-spacing: 4px;
+    text-shadow: 2px 2px 0 var(--panel), 4px 4px 0 var(--line-strong);
+  }
+  .error-page h1 { color: var(--ink); margin: 0 0 12px; font-size: 24px; }
+  .error-page p { color: #7f8c8d; font-size: 15px; margin-bottom: 30px; }
+  .btn-group { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 30px; }
+  .btn {
+    display: inline-block; padding: 10px 24px; text-decoration: none; border-radius: 8px;
+    font-size: 15px; font-weight: bold; transition: 0.2s; border: none; cursor: pointer;
+  }
+  .btn-home { background: var(--brand); color: #fff; }
+  .btn-home:hover { background: #2980b9; transform: translateY(-2px); }
+  .btn-feedback { background: var(--panel-3); color: var(--ink-2); border: 1px solid var(--line-strong); }
+  .btn-feedback:hover { background: var(--line); transform: translateY(-2px); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+  <div class="error-page" id="main-content">
+    <div class="error-code">404</div>
+    <h1>实验跑丢了</h1>
+    <p>你访问的页面可能尚未完成，或者网址不小心打错了。</p>
+    
+    <div class="btn-group">
+      <a class="btn btn-home" href="/index.html">返回主页</a>
+      <a class="btn btn-feedback" href="/feedback.html">报告错误</a>
+    </div>
+
+    <div style="font-size: 13px;color: var(--muted);border-top: 1px dashed var(--line);padding-top: 20px;">
+      如果您是从其他链接跳转过来的，欢迎去反馈页告诉我们。
+    </div>
+  </div>
+  <script src="/shared/common.js"></script>
+  <script>if(window.App) App.injectTopbar();</script>
+  <div class="site-footer" style="margin-top:24px;padding-bottom:20px">
+    作者：zhangzhangfish ·
+    <a href="https://github.com/zhangzhangfish1127/ijhub" target="_blank" rel="noopener noreferrer">github</a> ·
+    <a href="index.html#about">简介</a> ·
+    <a href="feedback.html">反馈</a> ·
+    <a href="support.html">支持我们</a>
+  </div>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 1 });</script>
+</body>
+</html>
