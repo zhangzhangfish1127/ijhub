@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>太阳系星际追踪 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .lab-main { display: flex; flex-direction: column; }
+  .stage { flex: 1; min-height: 0; }
+  .body-toggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 8px;
+    margin: 6px 0 10px;
+    font-size: 12px;
+  }
+  .body-toggles .row { margin: 0; display: flex; align-items: center; gap: 4px; }
+  .body-toggles label { margin: 0 !important; font-size: 12px; }
+  #speedVal { font-weight: bold; color: var(--brand-ink); }
+  #speedUnit { margin-left: auto; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+    flex-shrink: 0;
+  }
+  .info-panel.show { display: block; }
+  .info-panel h3 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-panel h3 .close-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: normal;
+    padding: 0 6px;
+    line-height: 1;
+  }
+  .info-panel h3 .close-x:hover { color: var(--danger); }
+  .info-panel p {
+    margin: 0;
+    line-height: 1.8;
+    font-size: 13px;
+    text-indent: 2em;
+    color: var(--ink-2);
+  }
+  .info-panel .meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    text-indent: 0;
+    line-height: 1.6;
+  }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html">← 返回主页</a>
+<h1>太阳系星际追踪</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>天体</th><th>半长轴 a</th><th>周期 T</th></tr></thead>
+    <tbody id="bodyRows">
+      <tr data-name="太阳"><td>太阳</td><td>—</td><td>—</td></tr>
+      <tr data-name="水星"><td>水星</td><td>0.39 AU</td><td>0.24 年</td></tr>
+      <tr data-name="金星"><td>金星</td><td>0.72 AU</td><td>0.62 年</td></tr>
+      <tr data-name="地球"><td>地球</td><td>1.00 AU</td><td>1.00 年</td></tr>
+      <tr data-name="火星"><td>火星</td><td>1.52 AU</td><td>1.88 年</td></tr>
+      <tr data-name="小行星带"><td>小行星带</td><td>2.1~3.3</td><td>3~6 年</td></tr>
+      <tr data-name="木星"><td>木星</td><td>5.20 AU</td><td>11.86 年</td></tr>
+      <tr data-name="土星"><td>土星</td><td>9.54 AU</td><td>29.45 年</td></tr>
+      <tr data-name="天王星"><td>天王星</td><td>19.19 AU</td><td>84.02 年</td></tr>
+      <tr data-name="海王星"><td>海王星</td><td>30.07 AU</td><td>164.8 年</td></tr>
+      <tr data-name="哈雷彗星"><td>哈雷彗星</td><td>17.8 AU</td><td>75.1 年</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>时间流速 = <span id="speedVal">1.00</span>
+    <input type="range" id="speedRange" min="0.01" max="20" value="1" step="0.01">
+  </label>
+  <div class="row">
+    <label for="speedUnit" style="margin:0">单位</label>
+    <select id="speedUnit">
+      <option value="day" selected>天/秒</option>
+      <option value="year">年/秒</option>
+      <option value="century">世纪/秒</option>
+    </select>
+  </div>
+
+  <label>天体尺寸 = <span id="sizeVal">1.0</span> ×
+    <input type="range" id="sizeRange" min="0.5" max="3" value="1" step="0.1">
+  </label>
+
+  <div class="row"><input type="checkbox" id="orbitToggle" checked><label for="orbitToggle" style="margin:0">显示轨道线</label></div>
+  <div class="row"><input type="checkbox" id="labelToggle" checked><label for="labelToggle" style="margin:0">显示名称</label></div>
+
+  <div style="font-size:12px;color:var(--muted);margin:10px 0 4px;">显示天体</div>
+  <div class="body-toggles" id="bodyToggles"></div>
+
+  <button id="playBtn">⏸ 暂停</button>
+  <button id="resetBtn" class="secondary">↺ 重置视角</button>
+
+  <div class="readout" id="readout"></div>
+  <div class="nav-hint">💡 点击画布空白处可返回上一级</div>
+</aside>
+
+<main id="main-content" class="lab-main">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10"></canvas>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3><span id="infoTitle"></span><span class="close-x" id="infoClose">×</span></h3>
+    <p id="infoBody"></p>
+    <div class="meta" id="infoMeta"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script>
+(function(){
+  if (window.App) App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var TAU = Math.PI * 2;
+
+  var cssW = 800, cssH = 500, dpr = 1;
+  var baseScale = 1;
+  var view = { cx: 0, cy: 0, scale: 1 };
+  var targetView = { cx: 0, cy: 0, scale: 1 };
+  var tilt = 0, targetTilt = 0;
+  var sizeMult = 1;
+  var speedVal = 1, speedUnit = 'day';
+  var playing = true;
+  var simYears = 0;
+  var showOrbit = true, showLabel = true;
+  var selected = null;
+  var autoFit = true;
+  var followTarget = null;
+  var focusOnPlanet = null;
+
+  var C_SUN_CORE = '#fff5c8';
+  var C_SUN_EDGE = '#ffb238';
+  var C_SAT_RING = 'rgba(201,180,135,0.85)';
+  var C_COMET    = '#7ec8e3';
+  var C_COMET_TAIL = 'rgba(126,200,227,0.9)';
+
+  function withAlpha(c, a) {
+    if (!c) return 'rgba(0,0,0,' + a + ')';
+    c = String(c).trim();
+    if (c.charAt(0) === '#') {
+      var h = c.slice(1);
+      if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+      if (h.length >= 6) {
+        var n = parseInt(h.slice(0, 6), 16);
+        if (isNaN(n)) return c;
+        return 'rgba(' + ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255) + ',' + a + ')';
+      }
+    }
+    var m = c.match(/^rgba?\(([^)]+)\)$/i);
+    if (m) {
+      var p = m[1].split(',');
+      if (p.length >= 3) return 'rgba(' + p[0].trim() + ',' + p[1].trim() + ',' + p[2].trim() + ',' + a + ')';
+    }
+    return c;
+  }
+  function compR(a) { return Math.pow(a, 0.5) * 10; }
+  function w2s(x, y) {
+    return [cssW / 2 + (x - view.cx) * view.scale, cssH / 2 + (y - view.cy) * view.scale];
+  }
+  function cosTilt() { return Math.cos(tilt * Math.PI / 2 * 0.92); }
+  var SUN_R = 3.2;
+  function planetR(p) { return p.r * 0.9; }
+  function moonR(m) { return m.r * 0.9; }
+  function pseudo(seed) {
+    var x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  var SUN = { id:'sun', name:'太阳', isSun:true, x:0, y:0 };
+
+  var PLANETS = [
+    { id:'mercury', name:'水星', a:0.387, T:0.241, r:1.3, th0:0.6, x:0, y:0, surf:'mercury', realColor:'#9c9086' },
+    { id:'venus',   name:'金星', a:0.723, T:0.615, r:1.9, th0:2.2, x:0, y:0, surf:'venus',   realColor:'#e8c87a' },
+    { id:'earth',   name:'地球', a:1.000, T:1.000, r:2.0, th0:4.1, x:0, y:0, surf:'earth',   realColor:'#3a7bd5' },
+    { id:'mars',    name:'火星', a:1.524, T:1.881, r:1.6, th0:1.1, x:0, y:0, surf:'mars',    realColor:'#c1440e' },
+    { id:'jupiter', name:'木星', a:5.203, T:11.86, r:4.6, th0:3.7, x:0, y:0, surf:'jupiter', realColor:'#c9a66b' },
+    { id:'saturn',  name:'土星', a:9.537, T:29.45, r:4.0, th0:5.5, x:0, y:0, surf:'saturn',  realColor:'#e3c896', ring:true },
+    { id:'uranus',  name:'天王星', a:19.19, T:84.02, r:3.0, th0:0.9, x:0, y:0, surf:'uranus',  realColor:'#a8dadc' },
+    { id:'neptune', name:'海王星', a:30.07, T:164.8, r:3.0, th0:2.7, x:0, y:0, surf:'neptune', realColor:'#3b5bdb' }
+  ];
+
+  // ✅ 大幅扩充卫星
+  var MOONS = {
+    earth: [
+      { id:'moon', name:'月球', r:0.55, orbitMult:1.5, T:0.0748, th0:0.8, isMoon:true, realColor:'#b0b0b0' }
+    ],
+    mars: [
+      { id:'phobos', name:'火卫一', r:0.28, orbitMult:1.15, T:0.00087, th0:1.2, isMoon:true, realColor:'#8a7d6b' },
+      { id:'deimos', name:'火卫二', r:0.22, orbitMult:1.55, T:0.0034, th0:3.5, isMoon:true, realColor:'#7a6f5f' }
+    ],
+    jupiter: [
+      { id:'amalthea', name:'木卫五', r:0.28, orbitMult:1.35, T:0.00045, th0:2.5, isMoon:true, realColor:'#8b6f4e' },
+      { id:'thebe', name:'木卫十四', r:0.22, orbitMult:1.55, T:0.00080, th0:5.1, isMoon:true, realColor:'#7a5f45' },
+      { id:'io', name:'木卫一', r:0.5, orbitMult:1.85, T:0.0048, th0:0.4, isMoon:true, realColor:'#e8d84a' },
+      { id:'europa', name:'木卫二', r:0.45, orbitMult:2.2, T:0.0097, th0:1.8, isMoon:true, realColor:'#d4c5a0' },
+      { id:'ganymede', name:'木卫三', r:0.65, orbitMult:2.6, T:0.0196, th0:3.2, isMoon:true, realColor:'#9a8a7a' },
+      { id:'callisto', name:'木卫四', r:0.6, orbitMult:3.1, T:0.0457, th0:4.9, isMoon:true, realColor:'#6b5d4f' }
+    ],
+    saturn: [
+      { id:'mimas', name:'土卫一', r:0.30, orbitMult:2.4, T:0.0026, th0:0.3, isMoon:true, realColor:'#c8c0b0' },
+      { id:'enceladus', name:'土卫二', r:0.32, orbitMult:2.7, T:0.0037, th0:1.7, isMoon:true, realColor:'#f0f0f0' },
+      { id:'tethys', name:'土卫三', r:0.38, orbitMult:3.0, T:0.0051, th0:2.9, isMoon:true, realColor:'#d8d0c0' },
+      { id:'dione', name:'土卫四', r:0.42, orbitMult:3.4, T:0.0075, th0:4.2, isMoon:true, realColor:'#c0b8a8' },
+      { id:'rhea', name:'土卫五', r:0.46, orbitMult:3.8, T:0.0124, th0:5.5, isMoon:true, realColor:'#b8b0a0' },
+      { id:'titan', name:'土卫六', r:0.70, orbitMult:4.4, T:0.0436, th0:2.4, isMoon:true, realColor:'#d68e3a' },
+      { id:'hyperion', name:'土卫七', r:0.28, orbitMult:4.9, T:0.0580, th0:3.7, isMoon:true, realColor:'#a89880' },
+      { id:'iapetus', name:'土卫八', r:0.50, orbitMult:5.6, T:0.2160, th0:1.1, isMoon:true, realColor:'#8a8070' }
+    ],
+    uranus: [
+      { id:'miranda', name:'天卫五', r:0.30, orbitMult:2.6, T:0.0038, th0:0.6, isMoon:true, realColor:'#c0c0c8' },
+      { id:'ariel', name:'天卫一', r:0.38, orbitMult:3.1, T:0.0069, th0:2.1, isMoon:true, realColor:'#b8b8c0' },
+      { id:'umbriel', name:'天卫二', r:0.38, orbitMult:3.5, T:0.0113, th0:3.6, isMoon:true, realColor:'#8a8a92' },
+      { id:'titania', name:'天卫三', r:0.48, orbitMult:4.1, T:0.0237, th0:5.0, isMoon:true, realColor:'#a8a8b0' },
+      { id:'oberon', name:'天卫四', r:0.46, orbitMult:4.7, T:0.0363, th0:0.9, isMoon:true, realColor:'#909098' }
+    ],
+    neptune: [
+      { id:'triton', name:'海卫一', r:0.55, orbitMult:3.0, T:0.0161, th0:1.5, isMoon:true, realColor:'#d0d0d8', retrograde:true },
+      { id:'nereid', name:'海卫二', r:0.28, orbitMult:4.7, T:0.9800, th0:3.8, isMoon:true, realColor:'#a0a0a8' }
+    ]
+  };
+
+  var COMET = { id:'comet', name:'哈雷彗星', a:17.8, e:0.967, T:75.1, M0:1.5, x:0, y:0, rReal:0 };
+
+  var showFlags = {
+    sun:true, mercury:true, venus:true, earth:true, mars:true,
+    belt:true, jupiter:true, saturn:true, uranus:true, neptune:true, comet:true
+  };
+
+  var BELT_COLOR = 'rgba(140,130,120,0.7)';
+  var beltParticles = [];
+  for (var bi = 0; bi < 220; bi++) {
+    var aAU = 2.1 + Math.random() * 1.2;
+    beltParticles.push({
+      aAU: aAU,
+      th0: Math.random() * TAU,
+      omega: TAU / (Math.pow(aAU, 1.5) * 365),
+      r: 0.6 + Math.random() * 0.6
+    });
+  }
+
+  function solveKepler(M, e) {
+    M = M % TAU; if (M < 0) M += TAU;
+    var E = M + e * Math.sin(M);
+    for (var i = 0; i < 10; i++) {
+      var d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      E -= d;
+      if (Math.abs(d) < 1e-6) break;
+    }
+    return E;
+  }
+  var cometPath = (function(){
+    var pts = [], N = 300;
+    for (var i = 0; i <= N; i++) {
+      var E = i / N * TAU;
+      var r = COMET.a * (1 - COMET.e * Math.cos(E));
+      var th = Math.atan2(Math.sqrt(1 - COMET.e * COMET.e) * Math.sin(E), Math.cos(E) - COMET.e);
+      var rd = compR(r);
+      pts.push([Math.cos(th) * rd, Math.sin(th) * rd]);
+    }
+    return pts;
+  })();
+
+  var INFO = {
+    sun: { title: '太阳', meta: '类型：G2V 主序星 · 直径约 139 万千米 · 表面温度约 5500℃ · 占太阳系质量 99.86%',
+      body: '太阳是太阳系的绝对中心，是一颗中等质量的黄矮星，通过核心的氢核聚变每秒将约 6 亿吨氢转化为氦，释放出巨大能量。它的引力主宰着八大行星、矮行星、小行星带与彗星的轨道。太阳的直径约为地球的 109 倍，内部可以装下 130 万个地球。太阳活动如黑子、耀斑、日冕物质抛射会影响地球磁场，产生极光并干扰无线电通信。太阳已经燃烧了约 46 亿年，预计还能稳定燃烧约 50 亿年。' },
+    mercury: { title: '水星', meta: '距日：约 0.39 AU · 公转周期：88 天 · 自转周期：58.6 天 · 无卫星',
+      body: '水星是太阳系中最小、距太阳最近的行星，表面布满陨石坑，外貌酷似月球。由于几乎没有大气层，昼夜温差极端，白天可达 430℃，夜间降至 -180℃。水星轨道偏心率较大（0.206），公转速度最快，每 88 天绕太阳一周。它的自转与公转存在 3:2 的自旋轨道共振，因此水星上的"一天"（从日出到下一次日出）长达 176 个地球日。水星拥有异常巨大的铁核，约占其总体积的 55%。' },
+    venus: { title: '金星', meta: '距日：约 0.72 AU · 公转周期：225 天 · 自转周期：243 天（逆行） · 无卫星',
+      body: '金星是太阳系中最热的行星，表面温度约 465℃，主要原因是浓密的二氧化碳大气造成极端温室效应。它的气压是地球海平面的 92 倍。金星自转方向与多数行星相反（逆行），且自转周期比公转周期还长。金星与地球大小相近，被称为地球的"姊妹星"，但由于温室效应失控，表面环境完全不适合生命。金星上空覆盖着浓密的硫酸云层，是夜空中最亮的行星。' },
+    earth: { title: '地球', meta: '距日：1 AU · 公转周期：365.25 天 · 自转周期：23 时 56 分 · 1 颗天然卫星',
+      body: '地球是目前已知唯一存在生命的星球，71% 的表面被液态水覆盖，大气以氮和氧为主，形成了保护生命的臭氧层。地球拥有合适的位置（宜居带）、适中的质量（保持大气）以及一个巨大的金属核（产生磁场）。地球的磁场屏蔽了大部分太阳风，避免大气被剥离。地球自转产生昼夜交替，地轴倾角 23.5° 产生四季变化。地球内部的对流运动驱动板块构造，形成山脉、地震与火山。' },
+    moon: { title: '月球', meta: '距地：约 38.4 万千米 · 公转周期：27.3 天 · 直径：3476 千米 · 潮汐锁定',
+      body: '月球是地球唯一的天然卫星，也是太阳系中第五大卫星。它被地球潮汐锁定，因此永远以同一面朝向地球。月球表面主要有明亮的"高地"和暗色的"月海"（古代熔岩平原）。由于没有大气层，月球昼夜温差极大，且表面保留了大量陨石坑。月球引力是地球潮汐的主要来源，对地球气候与生命演化有重要影响。月球也是人类唯一登陆过的天体，阿波罗计划共带回 382 千克月岩样本。' },
+    mars: { title: '火星', meta: '距日：1.52 AU · 公转周期：687 天 · 自转周期：24.6 小时 · 2 颗卫星',
+      body: '火星因表面富含氧化铁而呈现红色，被称为"红色星球"。火星拥有太阳系最高的火山——奥林帕斯山（约 22 千米），以及最长的峡谷——水手号谷（长约 4000 千米）。火星大气稀薄（主要为二氧化碳），表面气压仅地球的 0.6%，但存在极冠、季节性沙尘暴以及古代河床遗迹，表明曾有液态水存在。火星是当前人类深空探测的热点，多个探测器已在其表面工作。' },
+    phobos: { title: '火卫一', meta: '距火星：约 9376 千米 · 公转周期：7.66 小时 · 直径：约 22.5 千米',
+      body: '火卫一是火星两颗天然卫星中较大、距离火星更近的一颗，形状不规则，表面布满陨石坑与沟槽。它绕火星公转的速度快于火星自转，因此在火星表面会看到它从西边升起、东边落下。火卫一的轨道正在缓慢缩小，预计数千万年后将坠毁在火星表面或碎裂成环。' },
+    deimos: { title: '火卫二', meta: '距火星：约 23463 千米 · 公转周期：30.3 小时 · 直径：约 12.4 千米',
+      body: '火卫二是火星两颗卫星中较小的一颗，外形不规则，表面相对光滑（陨石坑被尘埃覆盖）。它的轨道比火卫一远得多，公转周期约 30 小时，在火星表面看升起缓慢。火卫二与火卫一可能都是被火星捕获的小行星。' },
+    belt: { title: '小行星带', meta: '位置：火星与木星之间 · 距日：约 2.1~3.3 AU · 公转周期：3~6 年',
+      body: '小行星带是太阳系中位于火星与木星之间的环状天体密集区，包含了数百万颗小行星，已编号的超过 100 万颗。尽管数量庞大，但总质量仅约为月球的 4%，主要成因是木星强大引力阻止了物质聚合形成行星。最大的天体是谷神星（直径约 940 千米，被归类为矮行星），其次是灶神星、智神星等。小行星带的天体轨道较为稳定，但受木星等引力扰动偶尔会被抛出，形成近地小行星。' },
+    jupiter: { title: '木星', meta: '距日：5.20 AU · 公转周期：11.86 年 · 自转周期：9.9 小时 · 95+ 颗卫星',
+      body: '木星是太阳系最大的行星，质量是其他七大行星总和的 2.5 倍。它主要由氢和氦组成，没有固体表面，大气中著名的大红斑是一个持续数百年的巨型风暴。木星拥有最强大的磁场和辐射带，以及四颗伽利略卫星（木卫一至四）。木星在太阳系演化中扮演"清道夫"角色，它的引力影响小行星带与柯伊伯带，也保护内太阳系免受大量彗星撞击。' },
+    amalthea: { title: '木卫五 (Amalthea)', meta: '距木星：约 18 万千米 · 公转周期：11.9 小时 · 直径：约 167 千米',
+      body: '木卫五是木星内侧的小卫星，形状不规则，表面呈暗红褐色，可能是受木星辐射或硫化物污染所致。它是已知太阳系最红的天体之一。木卫五位于木星主环的源头位置，可能与木星环的物质循环有关。' },
+    thebe: { title: '木卫十四 (Thebe)', meta: '距木星：约 22 万千米 · 公转周期：16.2 小时 · 直径：约 116 千米',
+      body: '木卫十四是木星内侧的小卫星之一，位于木卫五轨道外侧，为不规则形状，表面布满撞击坑。它与木卫五一起贡献了木星暗淡的内环物质。' },
+    io: { title: '木卫一 (Io)', meta: '距木星：约 42 万千米 · 公转周期：1.77 天 · 直径：3643 千米',
+      body: '木卫一是太阳系中火山活动最剧烈的天体，表面有超过 400 座活火山，喷发羽流可高达 400 千米。这种剧烈活动源于木星强大潮汐力对其内部的反复挤压加热。木卫一表面呈黄、橙、红、黑等多种颜色，覆盖着硫化物与硅酸盐沉积。它几乎没有水，是太阳系中最干燥的天体之一。' },
+    europa: { title: '木卫二 (Europa)', meta: '距木星：约 67 万千米 · 公转周期：3.55 天 · 直径：3122 千米',
+      body: '木卫二是太阳系中最有可能存在地外生命的天体之一。它表面覆盖着厚达数千米的冰壳，冰壳下可能隐藏着深达 100 千米的全球性液态水海洋。表面纵横交错的裂纹与冰脊是其显著特征，暗示冰层在运动。木卫二的水量可能是地球的两倍。NASA 的"欧罗巴快船"计划正对它进行详细探测。' },
+    ganymede: { title: '木卫三 (Ganymede)', meta: '距木星：约 107 万千米 · 公转周期：7.15 天 · 直径：5268 千米 · 太阳系最大卫星',
+      body: '木卫三是太阳系中最大的卫星，直径甚至大于水星。它也是唯一被确认拥有自身磁场的卫星。木卫三表面主要由古老冰层和年轻沟槽区组成，地下可能存在咸水海洋。它被发现拥有稀薄的氧大气层。木卫三的名字来自希腊神话中宙斯的侍酒美少年。' },
+    callisto: { title: '木卫四 (Callisto)', meta: '距木星：约 188 万千米 · 公转周期：16.7 天 · 直径：4821 千米',
+      body: '木卫四是太阳系中陨石坑最密集的天体之一，表面几乎未被地质活动改造，被认为是 40 亿年前太阳系早期状态的"活化石"。它位于木星主要辐射带之外，是未来人类在木星系统建立基地的候选之一。木卫四可能也有内部海洋，但位于更深的地下。' },
+    saturn: { title: '土星', meta: '距日：9.54 AU · 公转周期：29.45 年 · 自转周期：10.6 小时 · 146+ 颗卫星',
+      body: '土星以壮观的环系闻名，环主要由冰粒、岩石碎块和尘埃组成，从内侧到外侧延伸约 28 万千米，但厚度平均仅约 10 米。土星是太阳系中密度最低的行星，平均密度比水还小。它的大气以氢和氦为主，表面风速可达 1800 千米/小时。土星拥有众多卫星，其中土卫六是最引人注目的一个。' },
+    mimas: { title: '土卫一 (Mimas)', meta: '距土星：约 18.5 万千米 · 公转周期：22.6 小时 · 直径：约 396 千米',
+      body: '土卫一最显著的特征是表面巨大的赫歇尔陨石坑（直径约 130 千米，接近卫星直径的三分之一），使其外形酷似《星球大战》中的"死星"。这种巨大的撞击几乎将土卫一撞碎，裂缝遍布其表面。土卫一的轨道位置靠近土星环的缝隙——卡西尼环缝。' },
+    enceladus: { title: '土卫二 (Enceladus)', meta: '距土星：约 23.8 万千米 · 公转周期：32.9 小时 · 直径：约 504 千米',
+      body: '土卫二是太阳系中反照率最高的天体之一（几乎全部反射阳光）。它表面覆盖着纯净的冰层，南极地区存在大量"虎纹"裂谷，间歇性喷发出水蒸气与冰粒羽流，形成著名的土星 E 环。土卫二冰壳下存在全球性液态水海洋，是天体生物学研究的重点目标。' },
+    tethys: { title: '土卫三 (Tethys)', meta: '距土星：约 29.5 万千米 · 公转周期：45.3 小时 · 直径：约 1062 千米',
+      body: '土卫三主要由水冰组成，密度极低（0.98 g/cm³，接近水）。它表面有一个巨大的奥德修斯陨石坑和一条长达 2000 千米的伊萨卡峡谷，说明它曾经历剧烈的地质活动或撞击事件。' },
+    dione: { title: '土卫四 (Dione)', meta: '距土星：约 37.7 万千米 · 公转周期：65.7 小时 · 直径：约 1123 千米',
+      body: '土卫四表面存在明亮纤细的冰脊网络，可能来自冰火山活动或构造断裂。它拥有一个稀薄的氧外逸层，是土星系统中少数确认存在氧气的卫星。土卫四可能也隐藏着内部海洋。' },
+    rhea: { title: '土卫五 (Rhea)', meta: '距土星：约 52.7 万千米 · 公转周期：108.4 小时 · 直径：约 1527 千米',
+      body: '土卫五是土星第二大卫星，主要由水冰与少量岩石组成。它的表面布满陨石坑，是一个相对"死寂"的天体。卡西尼号曾探测到土卫五可能存在稀薄的氧-二氧化碳外逸层。' },
+    titan: { title: '土卫六 (Titan)', meta: '距土星：约 122 万千米 · 公转周期：15.9 天 · 直径：5150 千米',
+      body: '土卫六是太阳系中第二大的卫星，也是唯一拥有浓密大气层的卫星。其大气以氮气为主（约 95%），表面气压比地球略高。土卫六表面有液态甲烷和乙烷形成的湖泊、河流与降雨循环，形成独特的"甲烷水文循环"。表面温度约 -179℃，水以冰的形式存在。NASA 的"蜻蜓号"探测器计划于 2028 年发射，将在土卫六表面着陆。' },
+    hyperion: { title: '土卫七 (Hyperion)', meta: '距土星：约 148 万千米 · 公转周期：21.3 天 · 直径：约 270 千米 · 不规则形状',
+      body: '土卫七是太阳系中已知最大的不规则形状天体之一，形如海绵，表面布满异常深的陨石坑。它密度极低（约 0.55 g/cm³），内部可能多孔，甚至可能是碎片堆积体。土卫七自转混沌，无法预测其朝向。' },
+    iapetus: { title: '土卫八 (Iapetus)', meta: '距土星：约 356 万千米 · 公转周期：79.3 天 · 直径：约 1469 千米 · 阴阳双色',
+      body: '土卫八是土星系统中最奇特的卫星之一，拥有"阴阳双色"表面——前半部（朝向运动方向）如煤一般漆黑，后半部如雪一般明亮。这种反照率差异的成因至今仍有争议，可能与外来尘埃沉积或冰升华有关。土卫八还有一条沿赤道延伸的巨大山脊，高度达 20 千米。' },
+    uranus: { title: '天王星', meta: '距日：19.19 AU · 公转周期：84.02 年 · 自转周期：17.2 小时 · 27+ 颗卫星',
+      body: '天王星是一颗冰巨星，大气中的甲烷吸收红光，使其呈现独特的蓝绿色。它的自转轴倾斜约 98°，几乎"躺着"绕太阳公转，因此两极轮流经历长达 42 年的极昼与极夜。天王星拥有 13 道暗淡的行星环。它由威廉·赫歇尔于 1781 年发现，是首颗用望远镜发现的行星。' },
+    miranda: { title: '天卫五 (Miranda)', meta: '距天王星：约 13 万千米 · 公转周期：1.41 天 · 直径：约 471 千米',
+      body: '天卫五是天王星系统中地质活动最剧烈的卫星，表面错综复杂，有高达 20 千米的维罗纳断崖——太阳系已知最高的悬崖。它的地形像"拼图"一样，可能来自早期碎裂后重新聚合。天卫五是旅行者 2 号最著名的发现之一。' },
+    ariel: { title: '天卫一 (Ariel)', meta: '距天王星：约 19 万千米 · 公转周期：2.52 天 · 直径：约 1158 千米',
+      body: '天卫一是天王星系统中最明亮的卫星，表面年轻，存在大量纵横交错的峡谷和可能的冰火山痕迹。它的反照率较高，说明表面覆盖着较新鲜的冰层。天卫一与天卫二、三、四一起被称为"四大主卫星"。' },
+    umbriel: { title: '天卫二 (Umbriel)', meta: '距天王星：约 26.6 万千米 · 公转周期：4.14 天 · 直径：约 1169 千米',
+      body: '天卫二是天王星系统中最暗的卫星，表面几乎布满古老的陨石坑，反照率仅约 0.21。它最显著的特征是一个被称为"旺达"的明亮环形结构。天卫二缺乏地质活动，被认为是早期演化的"死寂"卫星。' },
+    titania: { title: '天卫三 (Titania)', meta: '距天王星：约 43.6 万千米 · 公转周期：8.71 天 · 直径：约 1578 千米',
+      body: '天卫三是天王星系统中最巨大的卫星，质量约为天卫四的一半。它的表面存在大型峡谷系统，暗示过去曾有内部膨胀和冰火山活动。天卫三的直径虽然小于地球月球，但相对天王星来说已经相当显眼。' },
+    oberon: { title: '天卫四 (Oberon)', meta: '距天王星：约 58 万千米 · 公转周期：13.5 天 · 直径：约 1523 千米',
+      body: '天卫四是天王星系统第二大卫星，表面布满撞击坑，陨石坑底部常见暗色物质，可能是有机物或冰混合岩石。它相对古老，地质活动较少。旅行者 2 号在 1986 年飞掠时拍下了它的一面影像。' },
+    neptune: { title: '海王星', meta: '距日：30.07 AU · 公转周期：164.8 年 · 自转周期：16.1 小时 · 14+ 颗卫星',
+      body: '海王星是太阳系距太阳最远的行星，也是唯一先由数学计算预测、后由望远镜观测确认的行星（1846 年）。它的大气同样富含甲烷呈蓝色，拥有太阳系中最快的风速，可达 2100 千米/小时。海王星有一个被称为"大暗斑"的巨型风暴，但会随时间变化。' },
+    triton: { title: '海卫一 (Triton)', meta: '距海王星：约 35.5 万千米 · 公转周期：5.88 天（逆行） · 直径：约 2707 千米',
+      body: '海卫一是太阳系中唯一逆行的大型卫星，其轨道运动方向与海王星自转相反，暗示它可能是被海王星捕获的柯伊伯带天体。海卫一表面极冷（约 -235℃），但存在活跃的氮气间歇泉喷发。它的密度较高，可能拥有巨大的岩石核。海卫一的轨道正在缓慢衰减，未来可能被海王星潮汐撕裂成环。' },
+    nereid: { title: '海卫二 (Nereid)', meta: '距海王星：约 550 万千米 · 公转周期：约 360 天 · 直径：约 340 千米',
+      body: '海卫二拥有太阳系卫星中偏心率最大的轨道之一（e≈0.75），距海王星的距离从 140 万千米到 970 万千米变化巨大。这种异常轨道可能源于它曾是独立天体被捕获，或与海卫一发生过引力相互作用。它的形状不规则，颜色偏灰。' },
+    comet: { title: '哈雷彗星', meta: '半长轴：17.8 AU · 偏心率：0.967 · 公转周期：75.1 年 · 近日点 0.586 AU · 远日点 35.1 AU',
+      body: '哈雷彗星是人类发现的第一颗周期性彗星，由英国天文学家爱德蒙·哈雷于 1705 年成功预言回归。它约每 75 年回归内太阳系一次，最近一次回归是 1986 年，下一次预计在 2061 年。哈雷彗星核直径约 15 千米，主要由水冰、尘埃和挥发性物质组成。当接近太阳时，冰升华形成彗发与彗尾，其中等离子彗尾始终背离太阳。当地球穿过其轨道尘埃时，会形成每年 5 月的宝瓶座 η 流星雨和 10 月的猎户座流星雨。' }
+  };
+
+  var toggleList = [
+    { id:'sun', label:'太阳' }, { id:'mercury', label:'水星' },
+    { id:'venus', label:'金星' }, { id:'earth', label:'地球' },
+    { id:'mars', label:'火星' }, { id:'belt', label:'小行星带' },
+    { id:'jupiter', label:'木星' }, { id:'saturn', label:'土星' },
+    { id:'uranus', label:'天王星' }, { id:'neptune', label:'海王星' },
+    { id:'comet', label:'哈雷彗星' }
+  ];
+  (function(){
+    var box = document.getElementById('bodyToggles');
+    var html = '';
+    for (var i = 0; i < toggleList.length; i++) {
+      var t = toggleList[i];
+      html += '<div class="row"><input type="checkbox" id="tgl_' + t.id + '" checked><label for="tgl_' + t.id + '">' + t.label + '</label></div>';
+    }
+    box.innerHTML = html;
+    box.addEventListener('change', function(e){
+      var id = e.target.id.replace('tgl_', '');
+      showFlags[id] = e.target.checked;
+    });
+  })();
+
+  function updatePlanets() {
+    var ct = cosTilt();
+    for (var i = 0; i < PLANETS.length; i++) {
+      var b = PLANETS[i];
+      var th = b.th0 + TAU * simYears / b.T;
+      var rd = compR(b.a);
+      b.x = Math.cos(th) * rd;
+      b.y = Math.sin(th) * rd * ct;
+    }
+    var M = COMET.M0 + TAU * simYears / COMET.T;
+    var E = solveKepler(M, COMET.e);
+    var r = COMET.a * (1 - COMET.e * Math.cos(E));
+    var theta = Math.atan2(Math.sqrt(1 - COMET.e * COMET.e) * Math.sin(E), Math.cos(E) - COMET.e);
+    var rd2 = compR(r);
+    COMET.x = Math.cos(theta) * rd2;
+    COMET.y = Math.sin(theta) * rd2 * ct;
+    COMET.rReal = r;
+  }
+
+  function updateMoonWorldPositions() {
+    var ct = cosTilt();
+    for (var pid in MOONS) {
+      var planet = null;
+      for (var i = 0; i < PLANETS.length; i++) {
+        if (PLANETS[i].id === pid) { planet = PLANETS[i]; break; }
+      }
+      if (!planet) continue;
+      var pr = planetR(planet);
+      var moons = MOONS[pid];
+      for (var j = 0; j < moons.length; j++) {
+        var m = moons[j];
+        m.parent = planet;
+        var orbitR = pr * m.orbitMult;
+        var angle = m.th0 + TAU * simYears / m.T * (m.retrograde ? -1 : 1);
+        m.worldX = planet.x + Math.cos(angle) * orbitR;
+        m.worldY = planet.y + Math.sin(angle) * orbitR * ct;
+        m.worldR = moonR(m);
+      }
+    }
+  }
+
+  function updateBaseScale() {
+    var maxR = compR(30.07);
+    var half = Math.min(cssW, cssH) / 2;
+    baseScale = (half * 0.88) / maxR;
+    if (!isFinite(baseScale) || baseScale <= 0) baseScale = 1;
+  }
+
+  function resize() {
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    cssW = rect.width;
+    cssH = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    updateBaseScale();
+    if (autoFit) { view.scale = baseScale; targetView.scale = baseScale; }
+  }
+
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(resize).observe(canvas); } catch (e) {}
+  }
+  window.addEventListener('resize', resize);
+
+  function focusOn(obj) {
+    if (!obj) return;
+    selected = obj;
+    autoFit = false;
+    var minDim = Math.min(cssW, cssH);
+    if (!isFinite(minDim) || minDim < 50) minDim = 500;
+
+    if (obj.id === 'sun' || obj.isSun) {
+      followTarget = null;
+      targetView.cx = 0; targetView.cy = 0;
+      targetView.scale = (minDim * 0.4) / (SUN_R * Math.max(0.1, sizeMult));
+      targetTilt = 0;
+      focusOnPlanet = null;
+      return;
+    }
+    if (obj.isMoon) {
+      if (!obj.parent) return;
+      var mr = moonR(obj);
+      if (!isFinite(mr) || mr <= 0) mr = 0.3;
+      followTarget = obj;
+      focusOnPlanet = obj.parent;
+      targetView.scale = (minDim * 0.4) / (mr * Math.max(0.1, sizeMult));
+      targetTilt = 0.85;
+      return;
+    }
+    if (obj.id === 'comet') {
+      followTarget = COMET;
+      targetView.scale = (minDim * 0.3) / Math.max(0.1, sizeMult);
+      targetTilt = 0.55;
+      focusOnPlanet = null;
+      return;
+    }
+    if (obj.id === 'belt') {
+      followTarget = null;
+      targetView.cx = 0; targetView.cy = 0;
+      targetView.scale = baseScale * 1.8;
+      targetTilt = 0.45;
+      focusOnPlanet = null;
+      return;
+    }
+    // ✅ 行星聚焦：根据该行星最远卫星轨道自适应缩放
+    var planet = obj;
+    var pr2 = planetR(planet);
+    if (!isFinite(pr2) || pr2 <= 0) pr2 = 1;
+    followTarget = planet;
+    focusOnPlanet = planet;
+
+    var moons = MOONS[planet.id] || [];
+    var maxMult = 0;
+    for (var i = 0; i < moons.length; i++) {
+      if (moons[i].orbitMult > maxMult) maxMult = moons[i].orbitMult;
+    }
+    if (maxMult > 0) {
+      var systemR = pr2 * (1 + maxMult);
+      var s1 = (minDim * 0.42) / systemR;
+      var s2 = (minDim * 0.22) / pr2;   // 保证行星本体至少占 22% 短边半径
+      targetView.scale = Math.max(s1, s2);
+    } else {
+      targetView.scale = (minDim * 0.32) / pr2;
+    }
+    targetTilt = 0.85;
+  }
+
+  function resetView() {
+    selected = null;
+    followTarget = null;
+    focusOnPlanet = null;
+    autoFit = true;
+    targetTilt = 0;
+    targetView.cx = 0; targetView.cy = 0;
+    targetView.scale = baseScale;
+    document.getElementById('infoPanel').classList.remove('show');
+    syncTable();
+  }
+
+  function goBack() {
+    if (selected && selected.isMoon && selected.parent) {
+      var parent = selected.parent;
+      focusOn(parent);
+      showInfo(parent);
+      syncTable();
+      return;
+    }
+    if (!autoFit || selected) {
+      resetView();
+    }
+  }
+
+  function drawPlanetSurface(sx, sy, R, baseColor, surf) {
+    if (R < 0.5) R = 0.5;
+    ctx.fillStyle = baseColor;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+    if (R < 3) return;
+
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.clip();
+
+    if (surf === 'earth' && R > 6) {
+      var continents = [
+        {x:-0.35, y:-0.2, s:0.35, a:0.85},
+        {x:0.2, y:0.35, s:0.28, a:0.85},
+        {x:0.4, y:-0.4, s:0.2, a:0.75},
+        {x:-0.1, y:0.5, s:0.15, a:0.7}
+      ];
+      for (var ci = 0; ci < continents.length; ci++) {
+        var c = continents[ci];
+        ctx.fillStyle = 'rgba(74,124,89,' + c.a + ')';
+        ctx.beginPath();
+        ctx.ellipse(sx + c.x*R, sy + c.y*R, c.s*R, c.s*R*0.7, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#fff';
+      for (var i = 0; i < 5; i++) {
+        var a = pseudo(i*3.1) * TAU;
+        var rr = pseudo(i*5.7) * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(sx + Math.cos(a)*rr*R, sy + Math.sin(a)*rr*R, (0.15+pseudo(i*7.3)*0.15)*R, (0.08+pseudo(i*9.1)*0.08)*R, pseudo(i*11)*Math.PI, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    if (surf === 'mars' && R > 6) {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy - R*0.85, R*0.4, R*0.15, 0, 0, TAU);
+      ctx.fill();
+      for (var i = 0; i < 8; i++) {
+        var a = pseudo(i*2.7) * TAU;
+        var rr = pseudo(i*4.3) * 0.75;
+        var px = sx + Math.cos(a)*rr*R;
+        var py = sy + Math.sin(a)*rr*R;
+        var pr = (0.05 + pseudo(i*6.9)*0.08) * R;
+        ctx.fillStyle = 'rgba(80,25,15,0.55)';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+      }
+    }
+
+    if (surf === 'jupiter' && R > 8) {
+      var stripes = [
+        'rgba(210,180,140,0.55)',
+        'rgba(150,110,75,0.5)',
+        'rgba(200,170,130,0.55)',
+        'rgba(140,100,70,0.5)',
+        'rgba(210,185,145,0.55)',
+        'rgba(150,110,75,0.5)',
+        'rgba(200,170,130,0.55)',
+        'rgba(140,100,70,0.5)'
+      ];
+      for (var b = -4; b <= 4; b++) {
+        if (b === 0) continue;
+        ctx.fillStyle = stripes[Math.abs(b) - 1];
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + b*R*0.17, R*0.98, R*0.06, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(180,70,50,0.8)';
+      ctx.beginPath();
+      ctx.ellipse(sx + R*0.25, sy + R*0.18, R*0.22, R*0.13, 0.1, 0, TAU);
+      ctx.fill();
+    }
+
+    if (surf === 'saturn' && R > 8) {
+      for (var b = -3; b <= 3; b++) {
+        if (b === 0) continue;
+        ctx.fillStyle = 'rgba(210,180,130,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + b*R*0.18, R*0.95, R*0.055, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    if (surf === 'mercury' && R > 5) {
+      for (var i = 0; i < 10; i++) {
+        var a = pseudo(i*1.9) * TAU;
+        var rr = pseudo(i*3.1) * 0.8;
+        var px = sx + Math.cos(a)*rr*R;
+        var py = sy + Math.sin(a)*rr*R;
+        var pr = (0.04 + pseudo(i*5.3)*0.07) * R;
+        ctx.fillStyle = 'rgba(80,74,68,0.6)';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(200,190,175,0.4)';
+        ctx.beginPath(); ctx.arc(px - pr*0.3, py - pr*0.3, pr*0.55, 0, TAU); ctx.fill();
+      }
+    }
+
+    if (surf === 'venus' && R > 5) {
+      for (var i = 0; i < 5; i++) {
+        var yOff = (i - 2) * R * 0.28;
+        ctx.fillStyle = 'rgba(245,225,175,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + yOff, R*0.9, R*0.1, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    if (surf === 'uranus' && R > 5) {
+      for (var i = 0; i < 3; i++) {
+        var yOff = (i - 1) * R * 0.4;
+        ctx.fillStyle = 'rgba(220,245,245,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + yOff, R*0.85, R*0.07, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    if (surf === 'neptune' && R > 5) {
+      ctx.fillStyle = 'rgba(20,40,110,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(sx + R*0.2, sy + R*0.15, R*0.25, R*0.14, 0.1, 0, TAU);
+      ctx.fill();
+      for (var i = 0; i < 3; i++) {
+        var yOff = (i - 1) * R * 0.38;
+        ctx.fillStyle = 'rgba(140,170,240,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + yOff, R*0.85, R*0.06, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+
+    var g1 = ctx.createRadialGradient(sx - R * 0.38, sy - R * 0.38, R * 0.05, sx - R * 0.38, sy - R * 0.38, R * 1.6);
+    g1.addColorStop(0, 'rgba(255,255,255,0.5)');
+    g1.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g1;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+
+    var g2 = ctx.createRadialGradient(sx + R * 0.55, sy + R * 0.55, R * 0.1, sx + R * 0.55, sy + R * 0.55, R * 1.85);
+    g2.addColorStop(0, 'rgba(0,0,0,0.5)');
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+  }
+
+  function drawMoonSurface(sx, sy, R, baseColor) {
+    if (R < 0.5) R = 0.5;
+    ctx.fillStyle = baseColor;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+    if (R < 4) return;
+
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.clip();
+    for (var i = 0; i < 8; i++) {
+      var a = pseudo(i*2.3) * TAU;
+      var rr = pseudo(i*4.1) * 0.8;
+      var px = sx + Math.cos(a)*rr*R;
+      var py = sy + Math.sin(a)*rr*R;
+      var pr = (0.05 + pseudo(i*6.2)*0.09) * R;
+      ctx.fillStyle = 'rgba(40,40,40,0.5)';
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    var g1 = ctx.createRadialGradient(sx - R * 0.38, sy - R * 0.38, R * 0.05, sx - R * 0.38, sy - R * 0.38, R * 1.6);
+    g1.addColorStop(0, 'rgba(255,255,255,0.45)');
+    g1.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g1;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+
+    var g2 = ctx.createRadialGradient(sx + R * 0.55, sy + R * 0.55, R * 0.1, sx + R * 0.55, sy + R * 0.55, R * 1.85);
+    g2.addColorStop(0, 'rgba(0,0,0,0.5)');
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2;
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
+  }
+
+  function drawSun() {
+    var sp = w2s(0, 0);
+    var sunR = SUN_R * sizeMult * view.scale;
+    if (sunR < 1) sunR = 1;
+
+    var g0 = ctx.createRadialGradient(sp[0], sp[1], sunR * 0.7, sp[0], sp[1], sunR * 4);
+    g0.addColorStop(0, 'rgba(255,190,80,0.45)');
+    g0.addColorStop(0.5, 'rgba(255,150,50,0.15)');
+    g0.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.fillStyle = g0;
+    ctx.beginPath(); ctx.arc(sp[0], sp[1], sunR * 4, 0, TAU); ctx.fill();
+
+    var g1 = ctx.createRadialGradient(sp[0] - sunR * 0.3, sp[1] - sunR * 0.3, 0, sp[0], sp[1], sunR);
+    g1.addColorStop(0, C_SUN_CORE);
+    g1.addColorStop(0.5, C_SUN_EDGE);
+    g1.addColorStop(1, '#e07f10');
+    ctx.fillStyle = g1;
+    ctx.beginPath(); ctx.arc(sp[0], sp[1], sunR, 0, TAU); ctx.fill();
+
+    if (sunR > 12) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(sp[0], sp[1], sunR, 0, TAU); ctx.clip();
+      for (var i = 0; i < 20; i++) {
+        var ang = pseudo(i * 3.7) * TAU;
+        var rr = Math.sqrt(pseudo(i * 5.1)) * 0.85;
+        var px = sp[0] + Math.cos(ang) * rr * sunR;
+        var py = sp[1] + Math.sin(ang) * rr * sunR;
+        var pr = (0.04 + pseudo(i * 7.3) * 0.1) * sunR;
+        ctx.fillStyle = i % 3 === 0
+          ? 'rgba(220,120,40,0.4)'
+          : 'rgba(255,245,200,0.45)';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (selected && selected.id === 'sun') {
+      ctx.strokeStyle = App.getTheme().img; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sp[0], sp[1], sunR + 6, 0, TAU); ctx.stroke();
+    }
+  }
+
+  function draw() {
+    var TH = App.getTheme();
+    var cN = TH.normal, cI = TH.img;
+
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    var o = w2s(0, 0);
+    var ct = cosTilt();
+
+    if (showOrbit) {
+      for (var j = 0; j < PLANETS.length; j++) {
+        if (!showFlags[PLANETS[j].id]) continue;
+        var rx = compR(PLANETS[j].a) * view.scale;
+        var ry = rx * ct;
+        ctx.strokeStyle = withAlpha(cN, 0.5);
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(o[0], o[1], rx, Math.max(ry, 0.5), 0, 0, TAU);
+        ctx.stroke();
+      }
+      if (showFlags.comet) {
+        ctx.strokeStyle = withAlpha(C_COMET, 0.5);
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (var k = 0; k < cometPath.length; k++) {
+          var p = w2s(cometPath[k][0], cometPath[k][1] * ct);
+          if (k === 0) ctx.moveTo(p[0], p[1]);
+          else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    if (showFlags.belt) {
+      ctx.fillStyle = BELT_COLOR;
+      for (var bpi = 0; bpi < beltParticles.length; bpi++) {
+        var bp = beltParticles[bpi];
+        var ba = compR(bp.aAU);
+        var bth = bp.th0 + bp.omega * simYears * 365;
+        var bx = Math.cos(bth) * ba;
+        var by = Math.sin(bth) * ba * ct;
+        var bsp = w2s(bx, by);
+        if (bsp[0] < -10 || bsp[0] > cssW + 10 || bsp[1] < -10 || bsp[1] > cssH + 10) continue;
+        ctx.beginPath();
+        ctx.arc(bsp[0], bsp[1], bp.r, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    if (showFlags.sun) drawSun();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var n = 0; n < PLANETS.length; n++) {
+      var b = PLANETS[n];
+      if (!showFlags[b.id]) continue;
+      var s = w2s(b.x, b.y);
+      var R = planetR(b) * sizeMult * view.scale;
+      if (R < 0.5) R = 0.5;
+
+      if (b.ring && R > 3) {
+        ctx.save();
+        ctx.translate(s[0], s[1]);
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = C_SAT_RING;
+        ctx.lineWidth = Math.max(1.5, R * 0.3);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 1.9, R * 0.65 * ct, 0, Math.PI, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawPlanetSurface(s[0], s[1], R, b.realColor, b.surf);
+
+      if (b.ring && R > 3) {
+        ctx.save();
+        ctx.translate(s[0], s[1]);
+        ctx.rotate(-0.35);
+        ctx.strokeStyle = C_SAT_RING;
+        ctx.lineWidth = Math.max(1.5, R * 0.3);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 1.9, R * 0.65 * ct, 0, 0, Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (selected === b) {
+        ctx.strokeStyle = cI; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(s[0], s[1], R + 4, 0, TAU); ctx.stroke();
+      }
+
+      if (showLabel && R > 3) {
+        ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#555';
+        ctx.fillText(b.name, s[0], s[1] + R + 14);
+      }
+    }
+
+    if (focusOnPlanet) {
+      var moons = MOONS[focusOnPlanet.id];
+      if (moons) {
+        if (showOrbit) {
+          var ps = w2s(focusOnPlanet.x, focusOnPlanet.y);
+          var pr = planetR(focusOnPlanet) * sizeMult * view.scale;
+          ctx.strokeStyle = withAlpha(cN, 0.35);
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 1;
+          for (var mi = 0; mi < moons.length; mi++) {
+            var m = moons[mi];
+            var rx = pr * m.orbitMult;
+            var ry = rx * ct;
+            ctx.beginPath();
+            ctx.ellipse(ps[0], ps[1], rx, Math.max(ry, 0.5), 0, 0, TAU);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+
+        for (var mi = 0; mi < moons.length; mi++) {
+          var m = moons[mi];
+          if (m.worldX === undefined) continue;
+          var mw = w2s(m.worldX, m.worldY);
+          var mR = m.worldR * sizeMult * view.scale;
+          if (mR < 0.8) mR = 0.8;
+
+          drawMoonSurface(mw[0], mw[1], mR, m.realColor);
+
+          if (selected === m) {
+            ctx.strokeStyle = cI; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(mw[0], mw[1], mR + 4, 0, TAU); ctx.stroke();
+          }
+
+          if (showLabel && mR > 4) {
+            ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.fillStyle = '#777';
+            ctx.fillText(m.name, mw[0], mw[1] + mR + 11);
+          }
+
+          m.screenX = mw[0];
+          m.screenY = mw[1];
+          m.screenR = mR;
+        }
+      }
+    }
+
+    if (showFlags.comet) {
+      var cs = w2s(COMET.x, COMET.y);
+      var cR = Math.max(1 * sizeMult * view.scale, 2);
+      var dir = Math.atan2(COMET.y - view.cy, COMET.x - view.cx);
+      var tn = Math.max(0, Math.min(1, (COMET.rReal - 0.5) / 20));
+      var tailLen = (70 - 45 * tn) * Math.max(0.5, Math.min(3, view.scale / baseScale));
+      var tx = cs[0] + Math.cos(dir) * tailLen;
+      var ty = cs[1] + Math.sin(dir) * tailLen;
+      var g2 = ctx.createLinearGradient(cs[0], cs[1], tx, ty);
+      g2.addColorStop(0, C_COMET_TAIL);
+      g2.addColorStop(1, 'rgba(126,200,227,0)');
+      ctx.strokeStyle = g2;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cs[0], cs[1]);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+
+      ctx.fillStyle = C_COMET;
+      ctx.beginPath(); ctx.arc(cs[0], cs[1], cR, 0, TAU); ctx.fill();
+
+      if (selected === COMET) {
+        ctx.strokeStyle = cI; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cs[0], cs[1], cR + 5, 0, TAU); ctx.stroke();
+      }
+      if (showLabel && cR > 2) {
+        ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#4a90a4';
+        ctx.fillText('哈雷彗星', cs[0], cs[1] + cR + 14);
+      }
+    }
+
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  var roCount = 0;
+  function updateReadout() {
+    var el = document.getElementById('readout');
+    var u = speedUnit === 'day' ? '天/秒' : speedUnit === 'century' ? '世纪/秒' : '年/秒';
+    var html = '模拟时间：<b>' + simYears.toFixed(2) + '</b> 年<br>';
+    html += '流速：<b>' + speedVal.toFixed(2) + '</b> ' + u + '<br>';
+    html += '缩放：<b>' + (view.scale / baseScale).toFixed(2) + '×</b>';
+    el.innerHTML = html;
+  }
+
+  function syncTable() {
+    var rows = document.querySelectorAll('#bodyRows tr');
+    var nm = selected ? selected.name : '';
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-name') === nm);
+    }
+  }
+
+  function showInfo(obj) {
+    var key = obj.id || '';
+    var info = INFO[key];
+    if (!info) info = { title: obj.name, meta: '', body: '暂无简介' };
+    document.getElementById('infoTitle').textContent = info.title;
+    document.getElementById('infoBody').textContent = info.body;
+    document.getElementById('infoMeta').innerHTML = info.meta;
+    var panel = document.getElementById('infoPanel');
+    panel.classList.add('show');
+    panel.scrollTop = 0;
+  }
+  document.getElementById('infoClose').addEventListener('click', function(){
+    document.getElementById('infoPanel').classList.remove('show');
+  });
+
+  function pickTarget(px, py) {
+    var best = null, bestD = 30;
+
+    if (focusOnPlanet) {
+      var moons = MOONS[focusOnPlanet.id] || [];
+      for (var i = 0; i < moons.length; i++) {
+        var m = moons[i];
+        if (m.screenX == null) continue;
+        var dd = Math.hypot(m.screenX - px, m.screenY - py);
+        var r = Math.max(m.screenR, 8) + 10;
+        if (dd < r && dd < bestD) { best = m; bestD = dd; }
+      }
+    }
+
+    if (showFlags.sun) {
+      var sp = w2s(0, 0);
+      var sunR = Math.max(SUN_R * sizeMult * view.scale, 8);
+      var d = Math.hypot(sp[0] - px, sp[1] - py);
+      if (d < sunR + 10 && d < bestD) { best = SUN; bestD = d; }
+    }
+
+    for (var j = 0; j < PLANETS.length; j++) {
+      var b = PLANETS[j];
+      if (!showFlags[b.id]) continue;
+      var s = w2s(b.x, b.y);
+      var R = Math.max(planetR(b) * sizeMult * view.scale, 8);
+      var d2 = Math.hypot(s[0] - px, s[1] - py);
+      if (d2 < R + 10 && d2 < bestD) { best = b; bestD = d2; }
+    }
+
+    if (showFlags.comet) {
+      var cs = w2s(COMET.x, COMET.y);
+      var cR = Math.max(1 * sizeMult * view.scale, 8);
+      var dc = Math.hypot(cs[0] - px, cs[1] - py);
+      if (dc < cR + 10 && dc < bestD) { best = COMET; bestD = dc; }
+    }
+
+    return best;
+  }
+
+  var trs = document.querySelectorAll('#bodyRows tr');
+  for (var ti = 0; ti < trs.length; ti++) {
+    (function(tr){
+      tr.addEventListener('click', function(){
+        var name = tr.getAttribute('data-name');
+        var target = null;
+        if (name === '太阳') target = SUN;
+        else if (name === '哈雷彗星') target = COMET;
+        else if (name === '小行星带') target = { id:'belt', name:'小行星带' };
+        else {
+          for (var i = 0; i < PLANETS.length; i++) {
+            if (PLANETS[i].name === name) { target = PLANETS[i]; break; }
+          }
+        }
+        if (target) {
+          focusOn(target);
+          showInfo(target);
+          syncTable();
+        }
+      });
+    })(trs[ti]);
+  }
+
+  var pointers = {};
+  var dragStart = null;
+  var pinch = null;
+
+  function updatePinch() {
+    var ids = Object.keys(pointers);
+    if (ids.length !== 2) return;
+    var p1 = pointers[ids[0]], p2 = pointers[ids[1]];
+    var dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    if (dist < 1) return;
+    if (!pinch) {
+      var rect = canvas.getBoundingClientRect();
+      var midX = (p1.x + p2.x) / 2 - rect.left;
+      var midY = (p1.y + p2.y) / 2 - rect.top;
+      pinch = {
+        dist: dist,
+        scale: view.scale,
+        midX: midX,
+        midY: midY,
+        worldX: (midX - cssW / 2) / view.scale + view.cx,
+        worldY: (midY - cssH / 2) / view.scale + view.cy
+      };
+    } else {
+      var ratio = dist / pinch.dist;
+      var newScale = pinch.scale * ratio;
+      newScale = Math.max(baseScale * 0.2, Math.min(baseScale * 200, newScale));
+      if (!isFinite(newScale) || newScale <= 0) return;
+      view.scale = newScale;
+      view.cx = pinch.worldX - (pinch.midX - cssW / 2) / newScale;
+      view.cy = pinch.worldY - (pinch.midY - cssH / 2) / newScale;
+      if (!isFinite(view.cx)) view.cx = 0;
+      if (!isFinite(view.cy)) view.cy = 0;
+      targetView.cx = view.cx;
+      targetView.cy = view.cy;
+      targetView.scale = view.scale;
+      autoFit = false;
+    }
+  }
+
+  canvas.addEventListener('pointerdown', function(e){
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+
+    if (Object.keys(pointers).length === 1) {
+      var rect = canvas.getBoundingClientRect();
+      var px = e.clientX - rect.left;
+      var py = e.clientY - rect.top;
+      dragStart = { x: px, y: py, cx: targetView.cx, cy: targetView.cy, moved: false };
+    } else if (Object.keys(pointers).length === 2) {
+      pinch = null;
+      updatePinch();
+      dragStart = null;
+    }
+  });
+
+  canvas.addEventListener('pointermove', function(e){
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+
+    if (Object.keys(pointers).length >= 2) {
+      updatePinch();
+      return;
+    }
+
+    if (!dragStart) return;
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left;
+    var py = e.clientY - rect.top;
+    var dx = px - dragStart.x;
+    var dy = py - dragStart.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      dragStart.moved = true;
+      targetView.cx = dragStart.cx - dx / view.scale;
+      targetView.cy = dragStart.cy - dy / view.scale;
+      view.cx = targetView.cx;
+      view.cy = targetView.cy;
+      autoFit = false;
+      followTarget = null;
+    }
+  });
+
+  function endPointer(e){
+    var wasDrag = dragStart && dragStart.moved;
+    if (Object.keys(pointers).length === 1 && !wasDrag && !pinch) {
+      var rect = canvas.getBoundingClientRect();
+      var px = e.clientX - rect.left;
+      var py = e.clientY - rect.top;
+      var hit = pickTarget(px, py);
+      if (hit) {
+        focusOn(hit);
+        showInfo(hit);
+        syncTable();
+      } else {
+        goBack();
+      }
+    }
+
+    delete pointers[e.pointerId];
+    if (Object.keys(pointers).length < 2) pinch = null;
+    if (Object.keys(pointers).length === 0) dragStart = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  document.getElementById('speedRange').addEventListener('input', function(e){
+    speedVal = parseFloat(e.target.value);
+    document.getElementById('speedVal').textContent = speedVal.toFixed(2);
+  });
+  document.getElementById('speedUnit').addEventListener('change', function(e){
+    speedUnit = e.target.value;
+  });
+  document.getElementById('sizeRange').addEventListener('input', function(e){
+    sizeMult = parseFloat(e.target.value);
+    document.getElementById('sizeVal').textContent = sizeMult.toFixed(1);
+  });
+  document.getElementById('orbitToggle').addEventListener('change', function(e){ showOrbit = e.target.checked; });
+  document.getElementById('labelToggle').addEventListener('change', function(e){ showLabel = e.target.checked; });
+
+  var playBtn = document.getElementById('playBtn');
+  playBtn.addEventListener('click', function(){
+    playing = !playing;
+    playBtn.textContent = playing ? '⏸ 暂停' : '▶ 播放';
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', resetView);
+
+  var lastT = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (cssW < 10) resize();
+
+    if (!lastT) lastT = now;
+    var dt = (now - lastT) / 1000;
+    lastT = now;
+    if (dt > 0.08) dt = 0.08;
+    if (!isFinite(dt) || dt < 0) dt = 0;
+
+    if (playing) {
+      var yearsPerSec = speedVal;
+      if (speedUnit === 'day') yearsPerSec = speedVal / 365.25;
+      else if (speedUnit === 'century') yearsPerSec = speedVal * 100;
+      simYears += dt * yearsPerSec;
+    }
+
+    tilt += (targetTilt - tilt) * 0.08;
+
+    updatePlanets();
+    updateMoonWorldPositions();
+
+    if (followTarget) {
+      var fx, fy;
+      if (followTarget.isMoon && followTarget.worldX !== undefined) {
+        fx = followTarget.worldX;
+        fy = followTarget.worldY;
+      } else if (followTarget.x !== undefined) {
+        fx = followTarget.x;
+        fy = followTarget.y;
+      }
+      if (isFinite(fx) && isFinite(fy)) {
+        targetView.cx = fx;
+        targetView.cy = fy;
+      }
+    }
+
+    if (autoFit) {
+      view.cx += (0 - view.cx) * 0.10;
+      view.cy += (0 - view.cy) * 0.10;
+      view.scale += (baseScale - view.scale) * 0.10;
+      targetView.cx = 0; targetView.cy = 0; targetView.scale = baseScale;
+    } else {
+      view.cx += (targetView.cx - view.cx) * 0.10;
+      view.cy += (targetView.cy - view.cy) * 0.10;
+      view.scale += (targetView.scale - view.scale) * 0.10;
+    }
+
+    if (!isFinite(view.cx)) view.cx = isFinite(targetView.cx) ? targetView.cx : 0;
+    if (!isFinite(view.cy)) view.cy = isFinite(targetView.cy) ? targetView.cy : 0;
+    if (!isFinite(view.scale) || view.scale <= 0) view.scale = baseScale;
+    if (!isFinite(targetView.cx)) targetView.cx = 0;
+    if (!isFinite(targetView.cy)) targetView.cy = 0;
+    if (!isFinite(targetView.scale) || targetView.scale <= 0) targetView.scale = baseScale;
+
+    draw();
+
+    if (++roCount >= 6) { roCount = 0; updateReadout(); }
+  }
+
+  resize();
+  view.cx = 0; view.cy = 0; view.scale = baseScale;
+  targetView.cx = 0; targetView.cy = 0; targetView.scale = baseScale;
+  updatePlanets();
+  updateMoonWorldPositions();
+  updateReadout();
+  requestAnimationFrame(frame);
+  /* 明暗 / 色觉切换后重绘画布 */
+  window.addEventListener('modechange', function () { try { draw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { draw(); } catch (e) {} });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 1 });</script>
+</body>
+</html>
