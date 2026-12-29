@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>光的折射与全反射 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .lab-side select { flex: 1; }
+  .back svg { width: 15px; height: 15px; }
+  .mini-title { font-size: 13px; color: var(--ink-3); margin: 12px 0 8px; }
+  .warn-line { color: var(--warn-ink); font-weight: 600; }
+
+
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .lab-side select { flex: 1; }
+  .back svg { width: 15px; height: 15px; }
+  .mini-title { font-size: 13px; color: var(--ink-3); margin: 12px 0 8px; }
+  .warn-line { color: var(--warn-ink); font-weight: 600; }
+  .note-line { font-size: 12px; color: var(--muted); }
+
+
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .lab-side select { flex: 1; }
+  .back svg { width: 15px; height: 15px; }
+  .case-table td:first-child { white-space: nowrap; }
+
+  .warning-badge {
+    background: var(--warn-bg); color: #fff; font-weight: 600;
+    padding: 4px 12px; border-radius: 16px; font-size: 13px;
+    display: inline-block; text-align: center;
+    margin-top: 8px;
+  }
+
+  .legend-box {
+    display: flex; flex-wrap: wrap; gap: 8px 12px;
+    font-size: 12px; padding: 10px;
+    background: var(--panel-3);
+    border-radius: 8px; border: 1px solid var(--line); margin-top: 16px;
+  }
+  .legend-box span { display: flex; align-items: center; gap: 4px; color: var(--ink-2); }
+  .legend-box .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); }
+  .legend-box svg { width: 14px; height: 14px; }
+
+  .hint-box {
+    font-size: 12px; color: var(--ink-3); margin-top: 10px; line-height: 1.6;
+    border-left: 3px solid var(--brand); padding: 6px 0 6px 9px;
+    background: var(--brand-bg-soft); border-radius: 0 6px 6px 0;
+  }
+
+  /* 画布容器，允许在画布外正常滑动 */
+  .canvas-container {
+    width: 100%;
+    background: var(--panel);
+    border-radius: 8px;
+  }
+  #f_canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4/3;      /* 逻辑坐标固定 800×600，必须保持 4:3 否则变形 */
+    touch-action: none;      /* 只在这个画布上禁止默认触摸 */
+    cursor: grab;
+  }
+  #f_canvas:active { cursor: grabbing; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>光的折射与全反射</h1>
+
+<main id="main-content" tabindex="-1">
+
+<div class="lab" data-mod="refract" data-label="① 折射规律" id="mod-refract">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>折射角与入射角的三种关系</caption>
+    <thead><tr><th scope="col">关系</th><th scope="col">现象</th></tr></thead>
+    <tbody>
+      <tr data-case="less"><td>n₁ &lt; n₂</td><td>折射角 &lt; 入射角</td></tr>
+      <tr data-case="equal"><td>n₁ = n₂</td><td>沿直线传播</td></tr>
+      <tr data-case="more"><td>n₁ &gt; n₂</td><td>折射角 &gt; 入射角</td></tr>
+      <tr data-case="total"><td>全反射</td><td>无折射光</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <div class="row">
+    <label for="n1Sel" style="margin:0;white-space:nowrap">入射介质</label>
+    <select id="n1Sel">
+      <option value="air" selected>空气 (1.00)</option>
+      <option value="ice">冰 (1.31)</option>
+      <option value="water">水 (1.33)</option>
+      <option value="alcohol">酒精 (1.36)</option>
+      <option value="acrylic">有机玻璃 (1.49)</option>
+      <option value="glass">玻璃 (1.50)</option>
+      <option value="diamond">钻石 (2.42)</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="n2Sel" style="margin:0;white-space:nowrap">出射介质</label>
+    <select id="n2Sel">
+      <option value="air">空气 (1.00)</option>
+      <option value="ice">冰 (1.31)</option>
+      <option value="water" selected>水 (1.33)</option>
+      <option value="alcohol">酒精 (1.36)</option>
+      <option value="acrylic">有机玻璃 (1.49)</option>
+      <option value="glass">玻璃 (1.50)</option>
+      <option value="diamond">钻石 (2.42)</option>
+    </select>
+  </div>
+
+  <label for="aRange" style="margin-top:10px">入射角 θ₁ = <span id="aVal">45.0</span>°</label>
+  <input type="range" id="aRange" min="0" max="89" value="45" step="1" aria-describedby="aVal">
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="playToggle" checked>
+    <label for="playToggle" style="margin:0">入射角自动变化</label>
+  </div>
+  <div class="row">
+    <label for="playDir" style="margin:0;white-space:nowrap">方向</label>
+    <select id="playDir">
+      <option value="increase">逐渐增大</option>
+      <option value="decrease">逐渐减小</option>
+      <option value="pingpong" selected>来回</option>
+    </select>
+  </div>
+  <label for="speedRange">速度 = <span id="speedVal">1.0</span>×</label>
+  <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+  <p class="sr-only" id="srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<div class="lab-main">
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="光的折射演示：光从上方介质斜射到分界面，一部分反射，一部分折射进入下方介质" aria-describedby="cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="cvDesc">光从空气斜射入水中，入射角 45 度，折射角小于入射角。</p>
+    <div class="legend">
+      <span id="lgIn" style="--c:#e74c3c">入射光线</span>
+      <span id="lgRe" style="--c:#f39c12">反射光线</span>
+      <span id="lgRf" style="--c:#27ae60">折射光线</span>
+      <span id="lgNm" style="--c:#7f8c8d">法线</span>
+    </div>
+    <div class="hint">拖动入射光线（左上方）或滑块，改变入射角</div>
+  </div>
+</div>
+</div>
+
+<div class="lab" data-mod="total" data-label="② 全反射" id="mod-total" hidden>
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="t_caseTable">
+    <caption>入射角与临界角 C 的三种关系</caption>
+    <thead><tr><th scope="col">情况</th><th scope="col">条件</th><th scope="col">现象</th></tr></thead>
+    <tbody>
+      <tr data-case="normal"><td>1</td><td>θ₁ &lt; C</td><td>折射 + 反射</td></tr>
+      <tr data-case="critical"><td>2</td><td>θ₁ = C</td><td>折射沿界面</td></tr>
+      <tr data-case="total"><td>3</td><td>θ₁ &gt; C</td><td>只有反射</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <div class="row">
+    <label for="t_n1Sel" style="margin:0;white-space:nowrap">入射介质</label>
+    <select id="t_n1Sel">
+      <option value="air">空气 (1.00)</option>
+      <option value="ice">冰 (1.31)</option>
+      <option value="water" selected>水 (1.33)</option>
+      <option value="alcohol">酒精 (1.36)</option>
+      <option value="acrylic">有机玻璃 (1.49)</option>
+      <option value="glass">玻璃 (1.50)</option>
+      <option value="diamond">钻石 (2.42)</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="t_n2Sel" style="margin:0;white-space:nowrap">出射介质</label>
+    <select id="t_n2Sel">
+      <option value="air" selected>空气 (1.00)</option>
+      <option value="ice">冰 (1.31)</option>
+      <option value="water">水 (1.33)</option>
+      <option value="alcohol">酒精 (1.36)</option>
+      <option value="acrylic">有机玻璃 (1.49)</option>
+      <option value="glass">玻璃 (1.50)</option>
+      <option value="diamond">钻石 (2.42)</option>
+    </select>
+  </div>
+
+  <label for="t_aRange" style="margin-top:10px">入射角 θ₁ = <span id="t_aVal">30.0</span>°</label>
+  <input type="range" id="t_aRange" min="0" max="89" value="30" step="1" aria-describedby="t_aVal">
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="t_playToggle" checked>
+    <label for="t_playToggle" style="margin:0">入射角自动变化</label>
+  </div>
+  <div class="row">
+    <label for="t_playDir" style="margin:0;white-space:nowrap">方向</label>
+    <select id="t_playDir">
+      <option value="increase">逐渐增大</option>
+      <option value="decrease">逐渐减小</option>
+      <option value="pingpong" selected>来回</option>
+    </select>
+  </div>
+  <label for="t_speedRange">速度 = <span id="t_speedVal">1.0</span>×</label>
+  <input type="range" id="t_speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="t_speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="t_playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="t_resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="t_readout"></div>
+  <p class="sr-only" id="t_srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<div class="lab-main">
+  <div class="stage">
+    <canvas id="t_cv" role="img" aria-label="全反射演示：光从光密介质射向光疏介质，入射角超过临界角后折射光消失，只剩反射光" aria-describedby="t_cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="t_cvDesc">光从水射向空气，入射角 30 度，小于临界角，同时存在折射光和反射光。</p>
+    <div class="legend">
+      <span id="t_lgIn" style="--c:#e74c3c">入射光线</span>
+      <span id="t_lgRe" style="--c:#f39c12">反射光线</span>
+      <span id="t_lgRf" style="--c:#27ae60">折射光线</span>
+      <span id="t_lgNm" style="--c:#7f8c8d">法线</span>
+    </div>
+    <div class="hint">拖动入射光线（左下方）或滑块，改变入射角</div>
+  </div>
+</div>
+</div>
+
+<div class="lab" data-mod="fish" data-label="③ 水中鱼虚像" id="mod-fish" hidden>
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table">
+    <caption>水中看鱼的三个现象</caption>
+    <thead>
+      <tr><th scope="col">现象</th><th scope="col">原因</th></tr>
+    </thead>
+    <tbody>
+      <tr class="active"><td>虚像变浅</td><td>光从水射入空气发生折射</td></tr>
+      <tr class="active"><td>视深 &lt; 实际深</td><td>折射光线的反向延长线相交</td></tr>
+      <tr class="active"><td>全反射</td><td>入射角大于临界角（无折射光）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="f_n1Slider">水的折射率 n = <span id="f_n1Value">1.33</span></label>
+  <input type="range" id="f_n1Slider" min="1.00" max="2.00" step="0.01" value="1.33" aria-describedby="f_n1Value">
+
+  <label for="f_angleSlider" style="margin-top:10px">两条光线夹角 = <span id="f_angleDisplay">45.0</span>°</label>
+  <input type="range" id="f_angleSlider" min="2" max="170" step="0.5" value="45" aria-describedby="f_angleDisplay">
+
+  <div class="row" style="margin-top:10px">
+    <label for="f_modeSelect" style="margin:0;white-space:nowrap">拖动模式</label>
+    <select id="f_modeSelect">
+      <option value="symmetric">对称变化</option>
+      <option value="fixA">固定 A 点</option>
+      <option value="fixB" selected>固定 B 点 (人眼)</option>
+    </select>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" class="secondary" id="f_resetBtn" data-label="重置"></button>
+  </div>
+
+  <div id="f_warningContainer" aria-live="polite"></div>
+  <p class="sr-only" id="f_srLive" role="status" aria-live="polite"></p>
+
+  <div class="legend-box">
+    <span><span class="dot" style="background:#f59e0b"></span>鱼</span>
+    <span><span class="dot" style="background:#0ea5e9"></span>虚像</span>
+    <span><span class="dot" style="background:#e74c3c"></span>入射光</span>
+    <span><span class="dot" style="background:#27ae60"></span>折射光</span>
+    <span><span class="dot" style="background:#f39c12"></span>延长线</span>
+    <span id="f_lgEye"></span>
+  </div>
+
+  <div class="hint-box">
+    <b>操作提示：</b>直接用手指在右侧画布中拖拽鱼或者水面上的入射点 A、B，观察光路变化。
+  </div>
+</aside>
+
+<div class="lab-main">
+  <div class="stage">
+    <div class="canvas-container">
+      <canvas id="f_canvas" role="img" aria-label="水中鱼成像光路图：水中鱼发出的光在水面折射后进入人眼，折射光反向延长线相交形成比实际位置更浅的虚像" aria-describedby="f_cvDesc"></canvas>
+    </div>
+    <p class="sr-only" id="f_cvDesc">鱼的视深小于实际深度，人看到的是位置更浅的虚像。</p>
+  </div>
+</div>
+</div>
+
+</main>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/optics.js"></script>
+<script>
+(function () {
+  if (window.IJLab && IJLab.tabs) IJLab.tabs();
+})();
+</script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('cv');
+  var opt = new OpticsCanvas(canvas, { scale: 4 });
+
+  var RAY_LEN = 60;
+  var angle = 45;
+  var playing = false, playDir = 1, rafId = null, dragging = false;
+
+  var N = { air:1.00, ice:1.31, water:1.33, alcohol:1.36, acrylic:1.49, glass:1.50, diamond:2.42 };
+  var NAMES = { air:'空气', ice:'冰', water:'水', alcohol:'酒精', acrylic:'有机玻璃', glass:'玻璃', diamond:'钻石' };
+  var COLORS = {
+    air:'rgba(200,230,250,0.10)', ice:'rgba(200,230,255,0.35)', water:'rgba(100,180,220,0.35)',
+    alcohol:'rgba(230,230,220,0.30)', acrylic:'rgba(220,210,180,0.30)', glass:'rgba(149,180,180,0.35)', diamond:'rgba(230,230,245,0.25)'
+  };
+
+  function draw() {
+    var TH = App.getTheme();
+    var ink = IJP.get('ink');
+    var ink2 = IJP.get('ink2');
+    opt.clear();
+    var shown = angle.toFixed(1);
+    var n1Name = document.getElementById('n1Sel').value;
+    var n2Name = document.getElementById('n2Sel').value;
+    var n1 = N[n1Name], n2 = N[n2Name];
+    var rad1 = angle * Math.PI / 180;
+    var sin2 = n1 * Math.sin(rad1) / n2;
+    var totalReflect = sin2 > 1;
+    var rad2 = totalReflect ? null : Math.asin(sin2);
+
+    opt.drawMedium(-90, 35, 90, 0, COLORS[n1Name], NAMES[n1Name], ink);
+    opt.drawMedium(-90, 0, 90, -35, COLORS[n2Name], NAMES[n2Name], ink);
+    opt.drawRay(-90, 0, 90, 0, IJP.get('axis'), 1.5);
+    opt.drawVerticalNormal(0, -42, 42, ink2);
+
+    var ix = -RAY_LEN * Math.sin(rad1);
+    var iy = RAY_LEN * Math.cos(rad1);
+    opt.drawArrowRay(ix, iy, 0, 0, TH.ray1, 0.55);
+    opt.drawArrowRay(0, 0, RAY_LEN * Math.sin(rad1), RAY_LEN * Math.cos(rad1), TH.ray3, 0.55);
+
+    if (!totalReflect && Math.abs(rad2) > 0.001) {
+      opt.drawArrowRay(0, 0, RAY_LEN * Math.sin(rad2), -RAY_LEN * Math.cos(rad2), TH.ray2, 0.55);
+    }
+
+    opt.drawAngleArc(0, 0, 15, Math.PI / 2, Math.PI / 2 + rad1, TH.ray1, 'θ₁=' + shown + '°');
+    if (!totalReflect && Math.abs(rad2) > 0.001) {
+      opt.drawAngleArc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + rad2, TH.ray2, 'θ₂=' + (rad2 * 180 / Math.PI).toFixed(1) + '°');
+    }
+
+    opt.drawPoint(0, 0, ink, 'O');
+
+    var caseKey;
+    if (totalReflect) caseKey = 'total';
+    else if (Math.abs(n1 - n2) < 0.01) caseKey = 'equal';
+    else if (n1 < n2) caseKey = 'less';
+    else caseKey = 'more';
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-case') === caseKey);
+    }
+
+    document.getElementById('lgIn').style.setProperty('--c', TH.ray1);
+    document.getElementById('lgRe').style.setProperty('--c', TH.ray3);
+    document.getElementById('lgRf').style.setProperty('--c', TH.ray2);
+    document.getElementById('lgNm').style.setProperty('--c', ink2);
+
+    document.getElementById('aVal').textContent = shown;
+    document.getElementById('aRange').value = angle;
+
+    var info = document.getElementById('readout');
+    if (totalReflect) {
+      var Cdeg = Math.asin(n2 / n1) * 180 / Math.PI;
+      info.innerHTML = '入射角 θ₁ = <b>' + shown + '°</b><br><span class="hw-only"><b class="warn-line">发生全反射</b>（无折射光）<br>临界角 C = <b>' + Cdeg.toFixed(1) + '°</b></span>';
+    } else if (Math.abs(n1 - n2) < 0.01) {
+      info.innerHTML = '入射角 θ₁ = <b>' + shown + '°</b><br>折射角 θ₂ = <b>' + shown + '°</b><br><span class="hw-only">n₁ = n₂，光不发生偏折</span>';
+    } else {
+      var t2 = (rad2 * 180 / Math.PI).toFixed(1);
+      info.innerHTML = '入射角 θ₁ = <b>' + shown + '°</b><br>折射角 θ₂ = <b>' + t2 + '°</b><br><span class="hw-only">n₁sinθ₁ = n₂sinθ₂（斯涅尔定律）</span>';
+    }
+  }
+
+  function announce() {
+    var n1Name = document.getElementById('n1Sel').value;
+    var n2Name = document.getElementById('n2Sel').value;
+    var n1 = N[n1Name], n2 = N[n2Name];
+    var rad1 = angle * Math.PI / 180;
+    var sin2 = n1 * Math.sin(rad1) / n2;
+    var msg;
+    if (sin2 > 1) {
+      msg = '光从' + NAMES[n1Name] + '射向' + NAMES[n2Name] + '，入射角 ' + angle.toFixed(1) + ' 度，发生全反射，没有折射光。';
+    } else {
+      var rad2 = Math.asin(sin2);
+      msg = '光从' + NAMES[n1Name] + '射向' + NAMES[n2Name] + '，入射角 ' + angle.toFixed(1) +
+        ' 度，折射角 ' + (rad2 * 180 / Math.PI).toFixed(1) + ' 度。';
+    }
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  document.getElementById('aRange').addEventListener('input', function(e) { angle = parseFloat(e.target.value); draw(); });
+  document.getElementById('aRange').addEventListener('change', announce);
+  document.getElementById('n1Sel').addEventListener('change', function() { draw(); announce(); });
+  document.getElementById('n2Sel').addEventListener('change', function() { draw(); announce(); });
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  function startDrag(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    var wx = w[0], wy = w[1];
+    var rad = angle * Math.PI / 180;
+    var ix = -RAY_LEN * Math.sin(rad), iy = RAY_LEN * Math.cos(rad);
+    var dx = -ix, dy = -iy;
+    var tt = Math.max(0, Math.min(1, ((wx - ix) * dx + (wy - iy) * dy) / (dx*dx + dy*dy)));
+    var px = ix + tt * dx, py = iy + tt * dy;
+    if (Math.hypot(wx - px, wy - py) < 20 || (wy > 0 && wx < 0)) {
+      dragging = true; stopPlay();
+      updateAngle(wx, wy); e.preventDefault();
+    }
+  }
+  function moveDrag(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    updateAngle(w[0], w[1]);
+  }
+  function updateAngle(wx, wy) {
+    if (wy <= 0 || wx >= 0) return;
+    var deg = Math.atan2(-wx, wy) * 180 / Math.PI;
+    angle = Math.max(0, Math.min(89, Math.round(deg * 10) / 10));
+    draw();
+  }
+  function endDrag() { if (dragging) { dragging = false; announce(); } }
+
+  canvas.addEventListener('mousedown', startDrag);
+  canvas.addEventListener('mousemove', moveDrag);
+  canvas.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('mouseleave', endDrag);
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  canvas.addEventListener('touchmove', moveDrag, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var mode = document.getElementById('playDir').value;
+    var spd = parseFloat(document.getElementById('speedRange').value) * 0.5;
+    var dir = mode === 'increase' ? 1 : mode === 'decrease' ? -1 : playDir;
+    angle += dir * spd;
+    if (angle > 89) { angle = 89; if (mode === 'pingpong') playDir = -1; }
+    if (angle < 0)  { angle = 0;  if (mode === 'pingpong') playDir = 1; }
+    angle = Math.round(angle * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    angle = 45; playDir = 1;
+    document.getElementById('n1Sel').value = 'air';
+    document.getElementById('n2Sel').value = 'water';
+    document.getElementById('speedRange').value = 1;
+    document.getElementById('speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+  draw();
+  announce();
+  IJLab.init({
+    panel: 'refract',
+    question: '光斜射入另一种介质时，折射角 θ₂ 与入射角 θ₁ 谁大？换介质或反过来呢？',
+    guess: {
+      q: '先猜：折射角与入射角的关系是？',
+      options: ['折射角总比入射角小', '光疏→光密时折射角小，光密→光疏时折射角大', '折射角总等于入射角']
+    },
+    tip: '切换入射介质与出射介质，拖动滑块改变入射角，记录几组数据。',
+    record: {
+      cols: ['n₁', 'n₂', '入射角 θ₁', '折射角 θ₂'],
+      get: function () {
+        var a = document.getElementById('n1Sel').value, b = document.getElementById('n2Sel').value;
+        var na = N[a], nb = N[b];
+        var s2 = na * Math.sin(angle * Math.PI / 180) / nb;
+        var t2 = s2 > 1 ? '全反射' : (Math.asin(Math.min(1, s2)) * 180 / Math.PI).toFixed(1) + '°';
+        return [na.toFixed(2), nb.toFixed(2), angle.toFixed(1) + '°', t2];
+      }
+    },
+    conclude: {
+      q: '折射角与入射角的大小关系，下列说法正确的是？',
+      options: ['光从光疏介质斜射入光密介质时折射角小于入射角，反之大于入射角', '折射角永远小于入射角', '折射角永远大于入射角'],
+      answer: 0,
+      hint: '注意介质折射率 n₁、n₂ 谁大，再看两个角谁大。',
+      law: '折射定律：折射光线、入射光线与法线在同一平面内，折射光线与入射光线分居法线两侧；光从光疏介质斜射入光密介质时折射角小于入射角，反之大于入射角；垂直入射时传播方向不变。'
+    }
+  });
+
+  IJVersion.render({ page: 3 });
+})();
+</script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('t_playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('t_resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('t_cv');
+  var opt = new OpticsCanvas(canvas, { scale: 4 });
+
+  var RAY_LEN = 50;
+  var angle = 30;
+  var playing = false, playDir = 1, rafId = null, dragging = false;
+
+  var N = { air:1.00, ice:1.31, water:1.33, alcohol:1.36, acrylic:1.49, glass:1.50, diamond:2.42 };
+  var NAMES = { air:'空气', ice:'冰', water:'水', alcohol:'酒精', acrylic:'有机玻璃', glass:'玻璃', diamond:'钻石' };
+  var COLORS = {
+    air:'rgba(200,230,250,0.10)', ice:'rgba(200,230,255,0.35)', water:'rgba(100,180,220,0.35)',
+    alcohol:'rgba(230,230,220,0.30)', acrylic:'rgba(220,210,180,0.30)', glass:'rgba(149,180,180,0.35)', diamond:'rgba(230,230,245,0.25)'
+  };
+
+  function stateOf() {
+    var n1Name = document.getElementById('t_n1Sel').value;
+    var n2Name = document.getElementById('t_n2Sel').value;
+    var n1 = N[n1Name], n2 = N[n2Name];
+    var canTotal = n1 > n2 + 0.001;
+    var Cdeg = canTotal ? Math.asin(n2 / n1) * 180 / Math.PI : null;
+    var state;
+    if (!canTotal) state = 'none';
+    else if (angle < Cdeg - 0.5) state = 'normal';
+    else if (angle <= Cdeg + 0.5) state = 'critical';
+    else state = 'total';
+    return { n1: n1, n2: n2, n1Name: n1Name, n2Name: n2Name, Cdeg: Cdeg, state: state };
+  }
+
+  function draw() {
+    var TH = App.getTheme();
+    var ink = IJP.get('ink');
+    var ink2 = IJP.get('ink2');
+    opt.clear();
+    var shown = angle.toFixed(1);
+    var s = stateOf();
+    var n1 = s.n1, n2 = s.n2, n1Name = s.n1Name, n2Name = s.n2Name, Cdeg = s.Cdeg, state = s.state;
+
+    var rad1 = angle * Math.PI / 180;
+    var totalReflect = state === 'total';
+    var sin2 = n1 * Math.sin(rad1) / n2;
+    var rad2 = totalReflect || sin2 > 1 ? null : Math.asin(sin2);
+
+    opt.drawMedium(-100, 60, 100, 0, COLORS[n1Name], NAMES[n1Name], ink);
+    opt.drawMedium(-100, 0, 100, -60, COLORS[n2Name], NAMES[n2Name], ink);
+    opt.drawRay(-100, 0, 100, 0, IJP.get('axis'), 2);
+    opt.drawVerticalNormal(0, -45, 45, ink2);
+
+    var ix = -RAY_LEN * Math.sin(rad1);
+    var iy = -RAY_LEN * Math.cos(rad1);
+    opt.drawArrowRay(ix, iy, 0, 0, TH.ray1, 0.55);
+    opt.drawArrowRay(0, 0, RAY_LEN * Math.sin(rad1), -RAY_LEN * Math.cos(rad1), TH.ray3, 0.55);
+    if (rad2 !== null) {
+      opt.drawArrowRay(0, 0, RAY_LEN * Math.sin(rad2), RAY_LEN * Math.cos(rad2), TH.ray2, 0.55);
+    }
+
+    opt.drawAngleArc(0, 0, 15, -Math.PI/2 - rad1, -Math.PI/2, TH.ray1, 'θ₁=' + shown + '°');
+    opt.drawAngleArc(0, 0, 22, -Math.PI/2, -Math.PI/2 + rad1, TH.ray3, 'θ₂=' + shown + '°');
+    if (rad2 !== null) {
+      opt.drawAngleArc(0, 0, 30, Math.PI/2 - rad2, Math.PI/2, TH.ray2, 'θ₃=' + (rad2 * 180 / Math.PI).toFixed(1) + '°');
+    }
+
+    opt.drawPoint(0, 0, ink, 'O');
+
+    var rows = document.querySelectorAll('#t_caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      if (state === 'none') { rows[i].classList.remove('active'); rows[i].classList.add('disabled'); }
+      else {
+        rows[i].classList.remove('disabled');
+        rows[i].classList.toggle('active', rows[i].getAttribute('data-case') === state);
+      }
+    }
+
+    document.getElementById('t_lgIn').style.setProperty('--c', TH.ray1);
+    document.getElementById('t_lgRe').style.setProperty('--c', TH.ray3);
+    document.getElementById('t_lgRf').style.setProperty('--c', TH.ray2);
+    document.getElementById('t_lgNm').style.setProperty('--c', ink2);
+
+    document.getElementById('t_aVal').textContent = shown;
+    document.getElementById('t_aRange').value = angle;
+
+    var info = document.getElementById('t_readout');
+    if (state === 'none') {
+      info.innerHTML = 'n₁ = <b>' + n1 + '</b>（' + NAMES[n1Name] + '）<br>n₂ = <b>' + n2 + '</b>（' + NAMES[n2Name] + '）<br><span class="hw-only"><b class="warn-line">n₁ ≤ n₂，不会发生全反射</b><br><span class="note-line">全反射只发生在光密 → 光疏时</span></span>';
+    } else {
+      var st = state === 'normal' ? '正常折射 + 反射' : state === 'critical' ? '临界状态（折射光沿界面）' : '<span class="warn-line">全反射（无折射光）</span>';
+      info.innerHTML = '入射角 θ₁ = <b>' + shown + '°</b><br><span class="hw-only">临界角 C = <b>' + Cdeg.toFixed(1) + '°</b><br>状态：<b>' + st + '</b></span>';
+    }
+  }
+
+  function announce() {
+    var s = stateOf();
+    var msg;
+    if (s.state === 'none') {
+      msg = NAMES[s.n1Name] + '射向' + NAMES[s.n2Name] + '，光疏到光密，不会发生全反射。';
+    } else {
+      msg = NAMES[s.n1Name] + '射向' + NAMES[s.n2Name] + '，临界角 ' + s.Cdeg.toFixed(1) + ' 度，入射角 ' +
+        angle.toFixed(1) + ' 度，' +
+        (s.state === 'normal' ? '正常折射并伴随反射。' : s.state === 'critical' ? '处于临界状态，折射光沿界面传播。' : '发生全反射，没有折射光。');
+    }
+    var live = document.getElementById('t_srLive');
+    var desc = document.getElementById('t_cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  document.getElementById('t_aRange').addEventListener('input', function(e) { angle = parseFloat(e.target.value); draw(); });
+  document.getElementById('t_aRange').addEventListener('change', announce);
+  document.getElementById('t_n1Sel').addEventListener('change', function() { draw(); announce(); });
+  document.getElementById('t_n2Sel').addEventListener('change', function() { draw(); announce(); });
+  document.getElementById('t_speedRange').addEventListener('input', function(e) {
+    document.getElementById('t_speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  function startDrag(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    var wx = w[0], wy = w[1];
+    var rad = angle * Math.PI / 180;
+    var ix = -RAY_LEN * Math.sin(rad), iy = -RAY_LEN * Math.cos(rad);
+    var dx = -ix, dy = -iy;
+    var tt = Math.max(0, Math.min(1, ((wx - ix) * dx + (wy - iy) * dy) / (dx*dx + dy*dy)));
+    var px = ix + tt * dx, py = iy + tt * dy;
+    if (Math.hypot(wx - px, wy - py) < 20 || (wy < 0 && wx < 0)) {
+      dragging = true; stopPlay();
+      updateAngle(wx, wy); e.preventDefault();
+    }
+  }
+  function moveDrag(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    updateAngle(w[0], w[1]);
+  }
+  function updateAngle(wx, wy) {
+    if (wy >= 0 || wx >= 0) return;
+    var deg = Math.atan2(-wx, -wy) * 180 / Math.PI;
+    angle = Math.max(0, Math.min(89, Math.round(deg * 10) / 10));
+    draw();
+  }
+  function endDrag() { if (dragging) { dragging = false; announce(); } }
+
+  canvas.addEventListener('mousedown', startDrag);
+  canvas.addEventListener('mousemove', moveDrag);
+  canvas.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('mouseleave', endDrag);
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  canvas.addEventListener('touchmove', moveDrag, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('t_playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('t_playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var mode = document.getElementById('t_playDir').value;
+    var spd = parseFloat(document.getElementById('t_speedRange').value) * 0.5;
+    var dir = mode === 'increase' ? 1 : mode === 'decrease' ? -1 : playDir;
+    angle += dir * spd;
+    if (angle > 89) { angle = 89; if (mode === 'pingpong') playDir = -1; }
+    if (angle < 0)  { angle = 0;  if (mode === 'pingpong') playDir = 1; }
+    angle = Math.round(angle * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('t_playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('t_playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  document.getElementById('t_resetBtn').addEventListener('click', function() {
+    angle = 30; playDir = 1;
+    document.getElementById('t_n1Sel').value = 'water';
+    document.getElementById('t_n2Sel').value = 'air';
+    document.getElementById('t_speedRange').value = 1;
+    document.getElementById('t_speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+  draw();
+  announce();
+  IJLab.init({
+    panel: 'total',
+    question: '光从水或玻璃射向空气，入射角 θ₁ 增大到什么程度时折射光会消失？',
+    guess: {
+      q: '先猜：什么情况下会发生全反射？',
+      options: ['入射角大于某一临界角时', '任意入射角都会全反射', '入射角为 0° 时']
+    },
+    tip: '把入射介质换成水或玻璃、出射介质换成空气，慢慢增大入射角，观察折射光。',
+    record: {
+      cols: ['入射角 θ₁', '临界角 C', '现象'],
+      get: function () {
+        var s = stateOf();
+        var st = s.state === 'none' ? '不能全反射' : s.state === 'normal' ? '折射 + 反射' : s.state === 'critical' ? '临界状态' : '全反射';
+        return [angle.toFixed(1) + '°', s.Cdeg !== null ? s.Cdeg.toFixed(1) + '°' : '—', st];
+      }
+    },
+    conclude: {
+      q: '发生全反射的条件是？',
+      options: ['光从光密介质射向光疏介质，且入射角大于或等于临界角', '光从空气射入水中也会全反射', '全反射时仍有一半光折射出去'],
+      answer: 0,
+      hint: '先看 n₁ 和 n₂ 谁大，再看入射角与临界角 C 谁大。',
+      law: '全反射条件：光从光密介质射向光疏介质，且入射角大于或等于临界角 C（sinC = n₂/n₁）。此时折射光消失，只剩反射光。'
+    }
+  });
+
+  IJVersion.render({ page: 3 });
+})();
+</script>
+<script>
+(function() {
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('f_resetBtn'), 'reset', 14);
+  document.getElementById('f_lgEye').innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" ' +
+    'style="color:var(--ink-2)"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/>' +
+    '<circle cx="12" cy="12" r="2.8"/></svg> 人眼';
+
+  var canvas = document.getElementById('f_canvas');
+  var ctx = canvas.getContext('2d');
+
+  /* 逻辑坐标系的固定尺寸 */
+  var W = 800, H = 600;
+  var WATER_Y = 300;
+  var NORMAL_X = 300;
+  var CENTER_X = 450;
+
+  /* 物理对象状态 */
+  var fish = { x: 400, y: 460 };
+  var pointA = { x: 350, y: WATER_Y };
+  var pointB = { x: 550, y: WATER_Y };
+  var n1 = 1.33;
+  var n2 = 1.0;
+
+  var mode = 'fixB';
+  var dragTarget = null;
+  var dragOffset = { x: 0, y: 0 };
+
+  var n1Slider = document.getElementById('f_n1Slider');
+  var n1Value = document.getElementById('f_n1Value');
+  var angleSlider = document.getElementById('f_angleSlider');
+  var angleDisplay = document.getElementById('f_angleDisplay');
+  var modeSelect = document.getElementById('f_modeSelect');
+  var resetBtn = document.getElementById('f_resetBtn');
+  var warningContainer = document.getElementById('f_warningContainer');
+
+  function isGray() { return App.getThemeName && App.getThemeName() === 'achromatopsia'; }
+  function isDark() { return !!(window.IJP && IJP.isDark()); }
+
+  /* 当前主题下的三个底色：空气、水、辅助线 */
+  function bg() {
+    var g = isGray(), d = isDark();
+    return {
+      air:  g ? (d ? '#1a1a1a' : '#ffffff') : (d ? '#141d29' : '#ffffff'),
+      water: g ? (d ? '#2a2a2a' : '#f0f4f8') : (d ? '#16283a' : '#eef5fb'),
+      grid: g ? (d ? '#555555' : '#cbd5e1') : (d ? '#33455a' : '#cbd5e1'),
+      ink:  g ? (d ? '#eeeeee' : '#111111') : (d ? '#e8eef7' : '#333333'),
+      muted: g ? (d ? '#9a9a9a' : '#666666') : (d ? '#93a4ba' : '#64748b'),
+      eye:  g ? (d ? '#dddddd' : '#222222') : (d ? '#dce7f5' : '#333333')
+    };
+  }
+
+  /* --- 物理计算 --- */
+  function dist(p1, p2) { return Math.hypot(p1.x - p2.x, p1.y - p2.y); }
+
+  function refractDirection(P, I, n1, n2) {
+    var dx = I.x - P.x, dy = I.y - P.y;
+    var len = Math.hypot(dx, dy);
+    if (len < 1e-6) return null;
+    var sinTheta1 = Math.abs(dx) / len;
+    var ratio = n1 / n2;
+    var sinTheta2 = ratio * sinTheta1;
+    if (sinTheta2 > 1.0) return null;   /* 全反射 */
+    var cosTheta2 = Math.sqrt(1 - sinTheta2 * sinTheta2);
+    var dirX = dx > 0 ? 1 : -1;
+    return { x: dirX * sinTheta2, y: -cosTheta2 };
+  }
+
+  function lineIntersection(P1, D1, P2, D2) {
+    var det = D1.x * D2.y - D1.y * D2.x;
+    if (Math.abs(det) < 1e-12) return null;
+    var t = ((P2.x - P1.x) * D2.y - (P2.y - P1.y) * D2.x) / det;
+    return { x: P1.x + t * D1.x, y: P1.y + t * D1.y, t: t };
+  }
+
+  function computeVirtualImage(P, A, B, n1, n2) {
+    var dirA = refractDirection(P, A, n1, n2);
+    var dirB = refractDirection(P, B, n1, n2);
+    if (!dirA || !dirB) return null;
+    var D1 = { x: -dirA.x, y: -dirA.y };
+    var D2 = { x: -dirB.x, y: -dirB.y };
+    var inter = lineIntersection(A, D1, B, D2);
+    if (!inter || inter.y < WATER_Y || inter.t < 0) return null;
+    return inter;
+  }
+
+  function getCurrentAngle() {
+    var v1 = { x: pointA.x - fish.x, y: pointA.y - fish.y };
+    var v2 = { x: pointB.x - fish.x, y: pointB.y - fish.y };
+    var dot = v1.x * v2.x + v1.y * v2.y;
+    var mag1 = Math.hypot(v1.x, v1.y), mag2 = Math.hypot(v2.x, v2.y);
+    if (mag1 < 1 || mag2 < 1) return 0;
+    return Math.acos(Math.min(1, Math.max(-1, dot / (mag1 * mag2)))) * 180 / Math.PI;
+  }
+
+  function setAngle(targetDeg) {
+    targetDeg = Math.min(170, Math.max(2, targetDeg));
+    var P = fish;
+    var depth = P.y - WATER_Y;
+    if (depth < 10) return;
+
+    if (mode === 'symmetric') {
+      var d = depth * Math.tan(targetDeg / 2 * Math.PI / 180);
+      var newA = CENTER_X - d, newB = CENTER_X + d;
+      if (newA < 5) { newA = 5; newB = CENTER_X + (CENTER_X - newA); }
+      if (newB > W - 5) { newB = W - 5; newA = CENTER_X - (newB - CENTER_X); }
+      pointA.x = newA; pointB.x = newB;
+    } else if (mode === 'fixA') {
+      var lo = Math.max(5, pointB.x - 200), hi = Math.min(W - 5, pointB.x + 200), best = pointB.x;
+      for (var i = 0; i < 40; i++) {
+        var mid = (lo + hi) / 2;
+        var v1 = { x: pointA.x - P.x, y: pointA.y - P.y };
+        var v2 = { x: mid - P.x, y: WATER_Y - P.y };
+        var dot = v1.x * v2.x + v1.y * v2.y;
+        var angle = Math.acos(Math.min(1, Math.max(-1, dot / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y))))) * 180 / Math.PI;
+        if (angle < targetDeg) lo = mid; else hi = mid;
+        best = mid;
+        if (Math.abs(angle - targetDeg) < 0.1 || hi - lo < 0.5) break;
+      }
+      pointB.x = Math.min(W - 5, Math.max(5, best));
+      if (Math.abs(pointB.x - pointA.x) < 15) pointB.x = pointB.x > pointA.x ? pointA.x + 25 : pointA.x - 25;
+    } else if (mode === 'fixB') {
+      var lo2 = Math.max(5, pointA.x - 200), hi2 = Math.min(W - 5, pointA.x + 200), best2 = pointA.x;
+      for (var j = 0; j < 40; j++) {
+        var mid2 = (lo2 + hi2) / 2;
+        var w1 = { x: mid2 - P.x, y: WATER_Y - P.y };
+        var w2 = { x: pointB.x - P.x, y: pointB.y - P.y };
+        var dot2 = w1.x * w2.x + w1.y * w2.y;
+        var angle2 = Math.acos(Math.min(1, Math.max(-1, dot2 / (Math.hypot(w1.x, w1.y) * Math.hypot(w2.x, w2.y))))) * 180 / Math.PI;
+        if (angle2 < targetDeg) lo2 = mid2; else hi2 = mid2;
+        best2 = mid2;
+        if (Math.abs(angle2 - targetDeg) < 0.1 || hi2 - lo2 < 0.5) break;
+      }
+      pointA.x = Math.min(W - 5, Math.max(5, best2));
+      if (Math.abs(pointA.x - pointB.x) < 15) pointA.x = pointA.x < pointB.x ? pointB.x - 25 : pointB.x + 25;
+    }
+    pointA.y = WATER_Y; pointB.y = WATER_Y;
+    draw();
+  }
+
+  /* --- 眼睛图标：矢量绘制，不再用 emoji --- */
+  function drawEye(x, y, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y);
+    ctx.quadraticCurveTo(x, y - 11, x + 12, y);
+    ctx.quadraticCurveTo(x, y + 11, x - 12, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* --- 警告三角：矢量绘制 --- */
+  function drawWarnTriangle(x, y, size) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x + size * 0.92, y + size * 0.72);
+    ctx.lineTo(x - size * 0.92, y + size * 0.72);
+    ctx.closePath();
+    ctx.fillStyle = '#ef4444';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px -apple-system, "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', x, y + size * 0.18);
+    ctx.restore();
+  }
+
+  /* --- 渲染 --- */
+  function resizeCanvas() {
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    var TH = App.getTheme();
+    var C = bg();
+    var g = isGray();
+
+    ctx.clearRect(0, 0, W, H);
+
+    /* 1. 空气 */
+    ctx.fillStyle = C.air; ctx.fillRect(0, 0, W, WATER_Y);
+    /* 2. 水 */
+    ctx.fillStyle = C.water; ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+    /* 3. 水面 */
+    ctx.beginPath(); ctx.moveTo(0, WATER_Y); ctx.lineTo(W, WATER_Y);
+    ctx.strokeStyle = TH.normal; ctx.lineWidth = 2; ctx.stroke();
+
+    /* 4. 法线参考线 */
+    ctx.beginPath(); ctx.setLineDash([6, 8]); ctx.moveTo(NORMAL_X, 0); ctx.lineTo(NORMAL_X, H);
+    ctx.strokeStyle = C.grid; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = C.muted;
+    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('法线（参考）', NORMAL_X - 34, 20);
+
+    /* 5. 物理量 */
+    var dirA = refractDirection(fish, pointA, n1, n2);
+    var dirB = refractDirection(fish, pointB, n1, n2);
+    var virtual = computeVirtualImage(fish, pointA, pointB, n1, n2);
+    var hasRefraction = (dirA !== null && dirB !== null);
+    var hasVirtual = (virtual !== null && virtual.y > WATER_Y);
+
+    if (!hasRefraction || !hasVirtual) {
+      warningContainer.innerHTML = '<span class="warning-badge">发生全反射 / 无虚像</span>';
+    } else {
+      warningContainer.innerHTML = '';
+    }
+
+    /* 6. 入射光 ray1 */
+    ctx.beginPath(); ctx.moveTo(fish.x, fish.y); ctx.lineTo(pointA.x, pointA.y);
+    ctx.strokeStyle = TH.ray1; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fish.x, fish.y); ctx.lineTo(pointB.x, pointB.y); ctx.stroke();
+
+    /* 7. 折射光 ray2 与眼睛 */
+    if (dirB) {
+      var eyeDist = 200;
+      var eyePos = { x: pointB.x + dirB.x * eyeDist, y: pointB.y + dirB.y * eyeDist };
+      ctx.beginPath(); ctx.moveTo(pointB.x, pointB.y); ctx.lineTo(eyePos.x, eyePos.y);
+      ctx.strokeStyle = TH.ray2; ctx.lineWidth = 3; ctx.stroke();
+
+      drawEye(eyePos.x + 14, eyePos.y - 6, C.eye);
+      ctx.fillStyle = TH.ray2;
+      ctx.font = 'bold 12px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('人眼', eyePos.x - 14, eyePos.y - 22);
+    }
+    if (dirA) {
+      ctx.beginPath(); ctx.moveTo(pointA.x, pointA.y); ctx.lineTo(pointA.x + dirA.x * 300, pointA.y + dirA.y * 300);
+      ctx.strokeStyle = TH.ray2; ctx.lineWidth = 3; ctx.stroke();
+    } else {
+      /* 全反射提示点 */
+      ctx.beginPath(); ctx.arc(pointA.x, pointA.y, 8, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ef4444'; ctx.fill();
+      drawWarnTriangle(pointA.x, pointA.y - 24, 10);
+    }
+
+    /* 8. 反向延长线 ray3 虚线 */
+    if (dirA && hasRefraction) {
+      ctx.beginPath(); ctx.setLineDash([6, 8]);
+      ctx.moveTo(pointA.x, pointA.y); ctx.lineTo(pointA.x - dirA.x * 350, pointA.y - dirA.y * 350);
+      ctx.strokeStyle = TH.ray3; ctx.lineWidth = 2; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (dirB && hasRefraction) {
+      ctx.beginPath(); ctx.setLineDash([6, 8]);
+      ctx.moveTo(pointB.x, pointB.y); ctx.lineTo(pointB.x - dirB.x * 350, pointB.y - dirB.y * 350);
+      ctx.strokeStyle = TH.ray3; ctx.lineWidth = 2; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    /* 9. 虚像 */
+    if (hasVirtual) {
+      ctx.save(); ctx.translate(virtual.x, virtual.y); ctx.scale(1.2, 1.2);
+      ctx.strokeStyle = TH.img; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.ellipse(0, 0, 22, 14, 0, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-34, -12); ctx.lineTo(-34, 12); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(10, -4, 3, 0, 2 * Math.PI); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
+
+      ctx.fillStyle = TH.img;
+      ctx.font = 'bold 14px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('虚像', virtual.x + 28, virtual.y - 12);
+
+      var realDepth = Math.abs(WATER_Y - fish.y).toFixed(0), imgDepth = Math.abs(WATER_Y - virtual.y).toFixed(0);
+      ctx.fillStyle = C.ink;
+      ctx.font = 'bold 13px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('视深 ' + imgDepth + ' px（实际深 ' + realDepth + ' px）', 20, 40);
+    }
+
+    /* 10. 实物鱼 */
+    ctx.save(); ctx.translate(fish.x, fish.y);
+    ctx.fillStyle = g ? (isDark() ? '#6d6d6d' : '#c9c9c9') : '#fcd34d';
+    ctx.strokeStyle = TH.obj; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 24, 15, 0, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = g ? (isDark() ? '#5a5a5a' : '#b0b0b0') : '#f59e0b';
+    ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-38, -14); ctx.lineTo(-38, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath(); ctx.arc(12, -4, 4, 0, 2 * Math.PI); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = TH.obj;
+    ctx.font = 'bold 14px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('实际鱼', fish.x + 30, fish.y - 10);
+
+    /* 11. A / B 节点 */
+    var pts = [pointA, pointB];
+    for (var k = 0; k < pts.length; k++) {
+      var pt = pts[k];
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 8, 0, 2 * Math.PI);
+      ctx.fillStyle = TH.img; ctx.fill();
+      ctx.strokeStyle = C.air; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = C.ink;
+      ctx.font = 'bold 14px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(k === 0 ? 'A' : 'B', pt.x - 8, pt.y + (k === 0 ? -16 : 24));
+    }
+
+    /* 滑块同步 */
+    var currentAngle = getCurrentAngle();
+    angleDisplay.textContent = currentAngle.toFixed(1);
+    angleSlider.value = Math.min(170, Math.max(2, currentAngle));
+  }
+
+  /* 操作结束后播报一次，拖动时每帧刷屏太吵 */
+  function announce() {
+    var virtual = computeVirtualImage(fish, pointA, pointB, n1, n2);
+    var msg;
+    if (!virtual) {
+      msg = '当前入射角过大，发生全反射，水面看不到鱼的虚像。';
+    } else {
+      var realDepth = Math.round(Math.abs(WATER_Y - fish.y));
+      var imgDepth = Math.round(Math.abs(WATER_Y - virtual.y));
+      msg = '水的折射率 ' + n1.toFixed(2) + '，两光线夹角 ' + getCurrentAngle().toFixed(1) +
+        ' 度，实际深 ' + realDepth + ' 像素，视深 ' + imgDepth + ' 像素，看到的是更浅的虚像。';
+    }
+    var live = document.getElementById('f_srLive');
+    var desc = document.getElementById('f_cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  /* --- 交互事件（只在画布内，不用全局 touch）--- */
+  function getPointerPos(e) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) / rect.width * W,
+      y: (e.clientY - rect.top) / rect.height * H
+    };
+  }
+
+  canvas.addEventListener('pointerdown', function(e) {
+    var pt = getPointerPos(e);
+    if (dist(pt, fish) < 40) {
+      dragTarget = 'fish';
+      dragOffset = { x: fish.x - pt.x, y: fish.y - pt.y };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (dist(pt, pointA) < 30) { dragTarget = 'A'; canvas.setPointerCapture(e.pointerId); return; }
+    if (dist(pt, pointB) < 30) { dragTarget = 'B'; canvas.setPointerCapture(e.pointerId); return; }
+  });
+
+  canvas.addEventListener('pointermove', function(e) {
+    if (!dragTarget) return;
+    var pt = getPointerPos(e);
+
+    if (dragTarget === 'fish') {
+      fish.x = Math.min(W - 10, Math.max(10, pt.x + dragOffset.x));
+      fish.y = Math.min(H - 10, Math.max(WATER_Y + 20, pt.y + dragOffset.y));
+    } else if (dragTarget === 'A') {
+      pointA.x = Math.min(W - 5, Math.max(5, pt.x));
+      if (Math.abs(pointA.x - pointB.x) < 10) pointA.x = pointA.x < pointB.x ? pointB.x - 20 : pointB.x + 20;
+    } else if (dragTarget === 'B') {
+      pointB.x = Math.min(W - 5, Math.max(5, pt.x));
+      if (Math.abs(pointA.x - pointB.x) < 10) pointB.x = pointB.x > pointA.x ? pointA.x + 20 : pointA.x - 20;
+    }
+    draw();
+  });
+
+  function endDrag(e) {
+    if (!dragTarget) return;
+    dragTarget = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    announce();
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  /* --- 控件事件 --- */
+  n1Slider.addEventListener('input', function() {
+    n1 = parseFloat(this.value);
+    n1Value.textContent = n1.toFixed(2);
+    draw();
+  });
+  n1Slider.addEventListener('change', announce);
+
+  modeSelect.addEventListener('change', function() {
+    mode = this.value;
+    draw(); announce();
+  });
+
+  angleSlider.addEventListener('input', function() {
+    setAngle(parseFloat(this.value));
+  });
+  angleSlider.addEventListener('change', announce);
+
+  resetBtn.addEventListener('click', function() {
+    fish = { x: 400, y: 460 };
+    pointA = { x: 350, y: WATER_Y };
+    pointB = { x: 550, y: WATER_Y };
+    n1 = 1.33;
+    n1Slider.value = '1.33';
+    n1Value.textContent = '1.33';
+    mode = 'fixB';
+    modeSelect.value = 'fixB';
+    draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', resizeCanvas);
+
+  resizeCanvas();
+  announce();
+  IJLab.init({
+    panel: 'fish',
+    question: '人看水里的鱼，看到的位置为什么比鱼的实际位置浅？',
+    guess: {
+      q: '先猜：看到的鱼为什么变浅了？',
+      options: ['光从水射入空气发生折射，折射光反向延长线相交成更浅的虚像', '鱼真的游到了浅处', '光在水面被完全反射了']
+    },
+    tip: '拖动鱼或水面的入射点 A、B，也可以改水的折射率，观察虚像位置；入射角过大时会发生什么？',
+    record: {
+      cols: ['水的折射率 n', '实际深/px', '视深/px'],
+      get: function () {
+        var virtual = computeVirtualImage(fish, pointA, pointB, n1, n2);
+        var realD = Math.round(Math.abs(WATER_Y - fish.y));
+        if (!virtual) return [n1.toFixed(2), realD, '无虚像'];
+        return [n1.toFixed(2), realD, Math.round(Math.abs(WATER_Y - virtual.y))];
+      }
+    },
+    conclude: {
+      q: '看到水中鱼的虚像比实际浅的原因是？',
+      options: ['光从水斜射入空气时折射角大于入射角，折射光的反向延长线在鱼上方相交，形成更浅的虚像；入射角大于临界角时会发生全反射', '看到的是鱼的实像，位置比实际深', '鱼反射的光在水面发生了镜面反射'],
+      answer: 0,
+      hint: '比较记录表里实际深与视深的大小，再想折射光线反向延长线交在哪里。',
+      law: '光从水中斜射入空气时折射角大于入射角，折射光线的反向延长线在鱼的上方相交，形成比实际位置浅的虚像（视深小于实际深度）；入射角大于临界角时发生全反射，水面看不到鱼的虚像。'
+    }
+  });
+
+  IJVersion.render({ page: 3 });
+})();
+</script>
+</body>
+</html>
