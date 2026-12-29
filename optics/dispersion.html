@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>光的色散 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .case-table td:first-child { white-space: nowrap; }
+  .mini-title { font-size: 13px; color: var(--ink-3); margin: 12px 0 8px; }
+  .color-chips {
+    display: flex; flex-wrap: wrap; gap: 6px 12px;
+    font-size: 13px; margin-bottom: 8px;
+  }
+  .color-chips label {
+    display: inline-flex; align-items: center; gap: 4px;
+    cursor: pointer; color: var(--ink-2);
+  }
+  .color-chips input {
+    width: 15px; height: 15px; margin: 0;
+  }
+  .chip-btns { display: flex; gap: 6px; margin-bottom: 10px; }
+  .chip-btns button {
+    flex: 1; padding: 5px 8px; font-size: 12px;
+    border-radius: 6px; border: 1px solid transparent;
+    background: var(--brand-ink); color: var(--brand-ink-on); cursor: pointer;
+  }
+  .chip-btns button.secondary {
+    background: var(--panel-3); color: var(--ink); border-color: var(--line-strong);
+  }
+  .note-line { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>光的色散</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>七色光的折射率与偏折程度</caption>
+    <thead><tr><th scope="col">颜色</th><th scope="col">折射率</th><th scope="col">偏折</th></tr></thead>
+    <tbody>
+      <tr data-c="0"><td style="color:#e74c3c;font-weight:700">■ 红</td><td>1.50</td><td>最小</td></tr>
+      <tr data-c="1"><td style="color:#e67e22;font-weight:700">■ 橙</td><td>1.51</td><td>较小</td></tr>
+      <tr data-c="2"><td style="color:#c9a227;font-weight:700">■ 黄</td><td>1.52</td><td>小</td></tr>
+      <tr data-c="3"><td style="color:#27ae60;font-weight:700">■ 绿</td><td>1.53</td><td>中</td></tr>
+      <tr data-c="4"><td style="color:#3498db;font-weight:700">■ 蓝</td><td>1.54</td><td>大</td></tr>
+      <tr data-c="5"><td style="color:#2c3e80;font-weight:700">■ 靛</td><td>1.545</td><td>较大</td></tr>
+      <tr data-c="6"><td style="color:#8e44ad;font-weight:700">■ 紫</td><td>1.55</td><td>最大</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="aRange">入射角 θ = <span id="aVal">45.0</span>°</label>
+  <input type="range" id="aRange" min="15" max="75" value="45" step="1" aria-describedby="aVal">
+
+  <div class="mini-title" style="margin-top:10px">显示色光</div>
+  <div class="color-chips" id="colorChips">
+    <label><input type="checkbox" data-c="0" checked aria-label="红色光">红</label>
+    <label><input type="checkbox" data-c="1" checked aria-label="橙色光">橙</label>
+    <label><input type="checkbox" data-c="2" checked aria-label="黄色光">黄</label>
+    <label><input type="checkbox" data-c="3" checked aria-label="绿色光">绿</label>
+    <label><input type="checkbox" data-c="4" checked aria-label="蓝色光">蓝</label>
+    <label><input type="checkbox" data-c="5" checked aria-label="靛色光">靛</label>
+    <label><input type="checkbox" data-c="6" checked aria-label="紫色光">紫</label>
+  </div>
+  <div class="chip-btns">
+    <button type="button" id="selAllBtn">全选</button>
+    <button type="button" id="selNoneBtn" class="secondary">清空</button>
+  </div>
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="playAngle" checked>
+    <label for="playAngle" style="margin:0">入射角自动变化</label>
+  </div>
+  <label for="speedRange">速度 = <span id="speedVal">1.0</span>×</label>
+  <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+  <p class="sr-only" id="srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<main class="lab-main" id="main-content" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="光的色散演示：白光射入三棱镜后分解为红橙黄绿蓝靛紫七色光带" aria-describedby="cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="cvDesc">白光经三棱镜分解为七色光，紫光偏折最大，红光偏折最小。</p>
+    <div class="hint">拖滑块改入射角，勾选复选框只看指定色光</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/optics.js"></script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('cv');
+  var opt = new OpticsCanvas(canvas, { scale: 3 });
+
+  var angle = 45;
+  var playing = false, playDir = 1, rafId = null;
+
+  /* 七色光是本页教学内容，颜色不随主题灰化，否则失去意义 */
+  var SPECTRUM = [
+    { name: '红', color: '#e74c3c', n: 1.500 },
+    { name: '橙', color: '#e67e22', n: 1.510 },
+    { name: '黄', color: '#f1c40f', n: 1.520 },
+    { name: '绿', color: '#27ae60', n: 1.530 },
+    { name: '蓝', color: '#3498db', n: 1.540 },
+    { name: '靛', color: '#2c3e80', n: 1.545 },
+    { name: '紫', color: '#8e44ad', n: 1.550 }
+  ];
+
+  var PRISM = {
+    top:   [0, 12],
+    left:  [-11, -7],
+    right: [11, -7]
+  };
+
+  function getEnabled() {
+    var arr = [];
+    var cbs = document.querySelectorAll('#colorChips input');
+    for (var i = 0; i < cbs.length; i++) arr.push(cbs[i].checked);
+    return arr;
+  }
+
+  function drawTriangle() {
+    var TH = App.getTheme();
+    var dark = IJP.isDark();
+    var ctx = opt.ctx;
+    var p0 = opt.toScreen(PRISM.top[0], PRISM.top[1]);
+    var p1 = opt.toScreen(PRISM.right[0], PRISM.right[1]);
+    var p2 = opt.toScreen(PRISM.left[0], PRISM.left[1]);
+    ctx.save();
+    ctx.fillStyle = dark ? 'rgba(140,180,220,0.14)' : 'rgba(200,230,250,0.35)';
+    ctx.strokeStyle = TH.lens;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    var ink = IJP.get('ink');
+    opt.clear();
+    drawTriangle();
+
+    var entry = [
+      (PRISM.top[0] + PRISM.left[0]) / 2,
+      (PRISM.top[1] + PRISM.left[1]) / 2
+    ];
+    var exit = [
+      (PRISM.top[0] + PRISM.right[0]) / 2,
+      (PRISM.top[1] + PRISM.right[1]) / 2
+    ];
+
+    /* 入射光：从左上进入，起点随入射角变化 */
+    var radIn = angle * Math.PI / 180;
+    var inLen = 30;
+    var startX = entry[0] - inLen * Math.sin(radIn);
+    var startY = entry[1] + inLen * Math.cos(radIn);
+
+    /* 白光：内白外黑描边，深浅两种背景下都能看清 */
+    opt.drawRay(startX, startY, entry[0], entry[1], IJP.isDark() ? '#000000' : '#000000', 3.5);
+    opt.drawRay(startX, startY, entry[0], entry[1], '#ffffff', 1.8);
+
+    /* 棱镜内光路（淡色虚线概略） */
+    opt.drawDashedRay(entry[0], entry[1], exit[0], exit[1], IJP.get('axis'), 1);
+
+    /* 出射光：方向随入射角 + 颜色变化 */
+    var enabled = getEnabled();
+    var outLen = 40;
+
+    for (var i = 0; i < SPECTRUM.length; i++) {
+      if (!enabled[i]) continue;
+      var s = SPECTRUM[i];
+
+      var thetaDeg = 45 + (angle - 45) * 0.5 + (s.n - 1.500) * 400;
+      var thetaRad = thetaDeg * Math.PI / 180;
+
+      var spread = (s.n - 1.500) * 30;
+      var ex = exit[0];
+      var ey = exit[1] + spread;
+
+      var outEndX = ex + outLen * Math.cos(thetaRad);
+      var outEndY = ey - outLen * Math.sin(thetaRad);
+
+      opt.drawRay(ex, ey, outEndX, outEndY, s.color, 1.8);
+    }
+
+    opt.drawLabel(startX + 1, startY + 2, '白光', ink);
+
+    /* 表格高亮 */
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var r = 0; r < rows.length; r++) {
+      var idx = parseInt(rows[r].getAttribute('data-c'), 10);
+      if (enabled[idx]) { rows[r].classList.add('active'); rows[r].classList.remove('disabled'); }
+      else { rows[r].classList.remove('active'); rows[r].classList.add('disabled'); }
+    }
+
+    /* 侧栏读数 */
+    document.getElementById('aVal').textContent = angle.toFixed(1);
+    document.getElementById('aRange').value = angle;
+
+    var cnt = 0;
+    for (var k = 0; k < enabled.length; k++) if (enabled[k]) cnt++;
+    var info = document.getElementById('readout');
+    if (cnt === 7) {
+      info.innerHTML = '入射角 θ = <b>' + angle.toFixed(1) + '°</b><br>' +
+        '白光分解为 <b>红橙黄绿蓝靛紫</b> 七色光<br>' +
+        '<span class="note-line hw-only">紫光偏折最多（最下方）；红光偏折最少（最上方）</span>';
+    } else if (cnt === 0) {
+      info.innerHTML = '入射角 θ = <b>' + angle.toFixed(1) + '°</b><br>' +
+        '未选择任何色光<br><span class="note-line">勾选上方复选框显示色光</span>';
+    } else {
+      var names = [];
+      for (var j = 0; j < 7; j++) if (enabled[j]) names.push(SPECTRUM[j].name);
+      info.innerHTML = '入射角 θ = <b>' + angle.toFixed(1) + '°</b><br>' +
+        '显示色光：<b>' + names.join('、') + '</b>';
+    }
+  }
+
+  function announce() {
+    var enabled = getEnabled();
+    var names = [];
+    for (var j = 0; j < 7; j++) if (enabled[j]) names.push(SPECTRUM[j].name);
+    var msg = names.length
+      ? '入射角 ' + angle.toFixed(1) + ' 度，显示色光：' + names.join('、') + '。'
+      : '入射角 ' + angle.toFixed(1) + ' 度，当前未选择任何色光。';
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  /* 事件绑定 */
+  document.getElementById('aRange').addEventListener('input', function(e) {
+    angle = parseFloat(e.target.value); draw();
+  });
+  document.getElementById('aRange').addEventListener('change', announce);
+  var cbs = document.querySelectorAll('#colorChips input');
+  for (var c = 0; c < cbs.length; c++) {
+    cbs[c].addEventListener('change', function() { draw(); announce(); });
+  }
+  document.getElementById('selAllBtn').addEventListener('click', function() {
+    var list = document.querySelectorAll('#colorChips input');
+    for (var i = 0; i < list.length; i++) list[i].checked = true;
+    draw(); announce();
+  });
+  document.getElementById('selNoneBtn').addEventListener('click', function() {
+    var list = document.querySelectorAll('#colorChips input');
+    for (var i = 0; i < list.length; i++) list[i].checked = false;
+    draw(); announce();
+  });
+
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    angle = 45; playDir = 1;
+    var list = document.querySelectorAll('#colorChips input');
+    for (var i = 0; i < list.length; i++) list[i].checked = true;
+    document.getElementById('playAngle').checked = true;
+    document.getElementById('speedRange').value = 1;
+    document.getElementById('speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var spd = parseFloat(document.getElementById('speedRange').value) * 0.4;
+    angle += playDir * spd;
+    if (angle > 75) { angle = 75; playDir = -1; }
+    if (angle < 15) { angle = 15; playDir = 1; }
+    angle = Math.round(angle * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      if (!document.getElementById('playAngle').checked) {
+        IJToast.show('请先勾选「入射角自动变化」', 2400);
+        return;
+      }
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+  draw();
+  announce();
+  IJLab.init({
+    question: '白光通过三棱镜后为什么会被分成七色光？哪种色光偏折得最多？',
+    guess: {
+      q: '先猜：七种色光经过三棱镜后的偏折程度是？',
+      options: ['所有色光偏折程度一样', '紫光偏折最多，红光偏折最少', '红光偏折最多，紫光偏折最少']
+    },
+    tip: '拖动入射角滑块，或只勾选某一种色光，对比各色光偏折的先后。',
+    record: {
+      cols: ['入射角 θ', '显示的色光'],
+      get: function () {
+        var en = getEnabled(), names = [];
+        for (var i = 0; i < SPECTRUM.length; i++) if (en[i]) names.push(SPECTRUM[i].name);
+        return [angle.toFixed(1) + '°', names.length ? names.join('、') : '无'];
+      }
+    },
+    conclude: {
+      q: '白光通过三棱镜后散开的原因是？',
+      options: ['不同色光在玻璃中的折射率不同，紫光折射率最大、偏折最多，红光最少', '各色光折射率相同，只是被染上了颜色', '红光折射率最大，偏折最多'],
+      answer: 0,
+      hint: '看左表里七种色光的折射率，再对照画面上各色光偏离原方向的程度。',
+      law: '光的色散：白光由多种色光组成，不同色光在同种介质中的折射率不同（紫光最大、红光最小），经三棱镜折射后偏折程度不同，于是散开成七色光。'
+    }
+  });
+
+  IJVersion.render({ page: 2 });
+})();
+</script>
+</body>
+</html>
