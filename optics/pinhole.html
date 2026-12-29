@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>小孔成像 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .case-table td:first-child { white-space: nowrap; }
+  .mini-title { font-size: 13px; color: var(--ink-3); margin: 12px 0 8px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>小孔成像</h1>
+
+<div class="lab">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table" id="caseTable">
+    <caption>小孔成像的三条规律</caption>
+    <thead><tr><th scope="col">项目</th><th scope="col">关系</th></tr></thead>
+    <tbody>
+      <tr data-case="real" class="active"><td>像的性质</td><td>倒立、实像</td></tr>
+      <tr data-case="ratio" class="active"><td>像高 / 物高</td><td>= 像距 / 物距</td></tr>
+      <tr data-case="size" class="active"><td>像的大小</td><td>随像距增大而增大</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="uRange">物距 u = <span id="uVal">25.0</span> cm</label>
+  <input type="range" id="uRange" min="5" max="60" value="25" step="0.5" aria-describedby="uVal">
+
+  <label for="vRange" style="margin-top:10px">像距 v = <span id="vVal">20.0</span> cm</label>
+  <input type="range" id="vRange" min="5" max="60" value="20" step="0.5" aria-describedby="vVal">
+
+  <label for="hRange" style="margin-top:10px">物高 H = <span id="hVal">10.0</span> cm</label>
+  <input type="range" id="hRange" min="4" max="20" value="10" step="0.5" aria-describedby="hVal">
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="playScreen" checked>
+    <label for="playScreen" style="margin:0">光屏移动</label>
+  </div>
+  <div class="row">
+    <label for="playDir" style="margin:0;white-space:nowrap">方向</label>
+    <select id="playDir">
+      <option value="away">远离小孔</option>
+      <option value="toward">靠近小孔</option>
+      <option value="pingpong" selected>来回</option>
+    </select>
+  </div>
+  <label for="speedRange">速度 = <span id="speedVal">1.0</span>×</label>
+  <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+  <p class="sr-only" id="srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<main class="lab-main" id="main-content" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="小孔成像演示：左侧蜡烛的光通过中间挡板上的小孔，在右侧光屏上形成倒立的实像" aria-describedby="cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="cvDesc">物距 25 厘米，像距 20 厘米，物高 10 厘米，像高 8 厘米，成倒立实像。</p>
+    <div class="hint">拖动蜡烛（左）或光屏（右）改变距离</div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/optics.js"></script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('cv');
+  var opt = new OpticsCanvas(canvas, { scale: 3 });
+  var u = 25, v = 20, H = 10;
+  var dragging = null;
+  var playing = false, playDir = 1, rafId = null;
+
+  function draw() {
+    var TH = App.getTheme();
+    var ink2 = IJP.get('ink2');
+    opt.clear();
+    opt.drawAxis();
+
+    /* 挡板（小孔在原点） */
+    opt.drawRay(0, 32, 0, 1.5, TH.mirror, 8);
+    opt.drawRay(0, -1.5, 0, -32, TH.mirror, 8);
+    opt.drawPoint(0, 0, TH.ray3);
+    opt.drawLabel(0, 4, '小孔', TH.ray3);
+
+    /* 蜡烛 */
+    opt.drawCandle(-u, H, null, null, TH.obj);
+    opt.drawLabel(-u, H, '物', TH.obj);
+
+    var imgH = (u > 0) ? H * v / u : 0;   /* 物距为 0 时退回 0，防止 NaN */
+
+    /* 光屏 */
+    opt.drawScreen(v, imgH + 6, true);
+    opt.drawLabel(v, imgH + 4, '光屏', ink2);
+
+    /* 倒立实像 */
+    opt.drawImageCandle(v, -imgH, false);
+    opt.drawLabel(v, -imgH, '像', TH.img);
+
+    /* 光线：烛顶 → 小孔 → 像顶 */
+    opt.drawRay(-u, H, 0, 0, TH.ray3);
+    opt.drawRay(0, 0, v, -imgH, TH.ray3);
+    /* 烛底 → 小孔 → 像底 */
+    opt.drawRay(-u, 0, 0, 0, TH.ray3);
+    opt.drawRay(0, 0, v, 0, TH.ray3);
+
+    document.getElementById('uVal').textContent = u.toFixed(1);
+    document.getElementById('vVal').textContent = v.toFixed(1);
+    document.getElementById('hVal').textContent = H.toFixed(1);
+    document.getElementById('uRange').value = u;
+    document.getElementById('vRange').value = v;
+    document.getElementById('hRange').value = H;
+
+    document.getElementById('readout').innerHTML =
+      '物高 H = <b>' + H.toFixed(1) + '</b> cm<br>' +
+      '像高 h = <b>' + imgH.toFixed(1) + '</b> cm<br>' +
+      '<span class="hw-only">h / H = v / u = <b>' + (u > 0 ? (v/u).toFixed(2) : '—') + '</b><br>' +
+      '成像性质：<b>倒立、实像</b></span>';
+  }
+
+  function announce() {
+    var imgH = (u > 0) ? H * v / u : 0;
+    var msg = '物距 ' + u.toFixed(1) + ' 厘米，像距 ' + v.toFixed(1) + ' 厘米，物高 ' +
+      H.toFixed(1) + ' 厘米，像高 ' + imgH.toFixed(1) + ' 厘米，成倒立实像。';
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  function startDrag(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    if (Math.abs(w[0] - (-u)) < 10 && w[1] > -5) dragging = 'obj';
+    else if (Math.abs(w[0] - v) < 8) dragging = 'screen';
+  }
+  function moveDrag(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, 0);
+    if (dragging === 'obj') u = Math.max(5, Math.min(60, -w[0]));
+    else if (dragging === 'screen') v = Math.max(5, Math.min(60, w[0]));
+    draw();
+  }
+  function endDrag() { if (dragging) { dragging = null; announce(); } }
+
+  canvas.addEventListener('mousedown', startDrag);
+  canvas.addEventListener('mousemove', moveDrag);
+  canvas.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('mouseleave', endDrag);
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  canvas.addEventListener('touchmove', moveDrag, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+
+  document.getElementById('uRange').addEventListener('input', function(e) { u = parseFloat(e.target.value); draw(); });
+  document.getElementById('uRange').addEventListener('change', announce);
+  document.getElementById('vRange').addEventListener('input', function(e) { v = parseFloat(e.target.value); draw(); });
+  document.getElementById('vRange').addEventListener('change', announce);
+  document.getElementById('hRange').addEventListener('input', function(e) { H = parseFloat(e.target.value); draw(); });
+  document.getElementById('hRange').addEventListener('change', announce);
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    u = 25; v = 20; H = 10; playDir = 1;
+    document.getElementById('playScreen').checked = true;
+    document.getElementById('speedRange').value = 1;
+    document.getElementById('speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var mode = document.getElementById('playDir').value;
+    var spd = parseFloat(document.getElementById('speedRange').value) * 0.4;
+    var dir = mode === 'away' ? 1 : mode === 'toward' ? -1 : playDir;
+    v += dir * spd;
+    if (v > 60) { v = 60; if (mode === 'pingpong') playDir = -1; }
+    if (v < 5)  { v = 5;  if (mode === 'pingpong') playDir = 1; }
+    v = Math.round(v * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+  draw();
+  announce();
+  IJLab.init({
+    question: '改变物距 u、像距 v 或物高 H，小孔所成的像会怎样变化？',
+    guess: {
+      q: '先猜：像高 h 由什么决定？',
+      options: ['只由物高 H 决定', '由物高 H、物距 u 和像距 v 共同决定', '只由小孔的大小决定']
+    },
+    tip: '拖动三个滑块，多测几组物距、像距和像高。',
+    record: {
+      cols: ['物距 u/cm', '像距 v/cm', '像高 h/cm'],
+      get: function () { return [u.toFixed(1), v.toFixed(1), (u > 0 ? (H * v / u).toFixed(1) : '—')]; }
+    },
+    conclude: {
+      q: '小孔成像的像高与物距、像距的关系是？',
+      options: ['h/H = v/u：像距越大像越大，物距越大像越小', '像高总是等于物高', '像距越大像越小'],
+      answer: 0,
+      hint: '比较记录表里 h/H 与 v/u 的比值。',
+      law: '小孔成像成倒立的实像；像高 h 与物高 H 之比等于像距 v 与物距 u 之比，即 h/H = v/u。'
+    }
+  });
+
+  IJVersion.render({ page: 2 });
+})();
+</script>
+</body>
+</html>
