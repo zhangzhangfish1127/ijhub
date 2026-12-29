@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>光的反射与平面镜成像 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  .lab-side .row { align-items: center; }
+  .lab-side button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .lab-side button svg { width: 14px; height: 14px; flex: 0 0 14px; }
+  .back svg { width: 15px; height: 15px; }
+  .case-table td:first-child { white-space: nowrap; }
+  .mini-title { font-size: 13px; color: var(--ink-3); margin: 12px 0 8px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>光的反射与平面镜成像</h1>
+
+<main id="main-content" tabindex="-1">
+
+<div class="lab" data-mod="reflect" data-label="① 光的反射定律" id="mod-reflect">
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table">
+    <caption>反射定律的定量关系</caption>
+    <thead><tr><th scope="col">项目</th><th scope="col">关系</th></tr></thead>
+    <tbody><tr class="active"><td>入射角 θ₁</td><td>等于反射角 θ₂</td></tr></tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="aRange">入射角 θ₁ = <span id="aVal">45.0</span>°</label>
+  <input type="range" id="aRange" min="0" max="85" value="45" step="1" aria-describedby="aVal">
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="playToggle" checked>
+    <label for="playToggle" style="margin:0">入射角自动变化</label>
+  </div>
+  <div class="row">
+    <label for="playDir" style="margin:0;white-space:nowrap">方向</label>
+    <select id="playDir">
+      <option value="increase">逐渐增大</option>
+      <option value="decrease">逐渐减小</option>
+      <option value="pingpong" selected>来回</option>
+    </select>
+  </div>
+  <label for="speedRange">速度 = <span id="speedVal">1.0</span>×</label>
+  <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="readout"></div>
+  <p class="sr-only" id="srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<div class="lab-main">
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="光的反射演示：入射光线射到水平镜面，法线垂直于镜面，反射光线与入射光线分居法线两侧" aria-describedby="cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="cvDesc">入射角 45 度，反射角 45 度，两角相等。</p>
+    <div class="legend">
+      <span id="lgIn" style="--c:#e74c3c">入射光线</span>
+      <span id="lgRe" style="--c:#27ae60">反射光线</span>
+      <span id="lgNm" style="--c:#7f8c8d">法线</span>
+    </div>
+    <div class="hint">拖动入射光线（左上方）或滑块，改变入射角</div>
+  </div>
+</div>
+</div>
+
+<div class="lab" data-mod="mirror" data-label="② 平面镜成像" id="mod-mirror" hidden>
+<aside class="lab-side" aria-label="实验控制">
+  <table class="case-table">
+    <caption>平面镜成像的三个特点</caption>
+    <thead><tr><th scope="col">项目</th><th scope="col">关系</th></tr></thead>
+    <tbody>
+      <tr class="active"><td>物距</td><td>= 像距</td></tr>
+      <tr class="active"><td>物大小</td><td>= 像大小</td></tr>
+      <tr class="active"><td>像的正倒</td><td>正立虚像</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label for="m_uRange">物距 u = <span id="m_uVal">25.0</span> cm</label>
+  <input type="range" id="m_uRange" min="5" max="50" value="25" step="0.5" aria-describedby="m_uVal">
+
+  <div class="row">
+    <input type="checkbox" id="m_showRay" checked>
+    <label for="m_showRay" style="margin:0">显示光路</label>
+  </div>
+
+  <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+
+  <div class="mini-title">播放模式</div>
+  <div class="row">
+    <input type="checkbox" id="m_playCandle">
+    <label for="m_playCandle" style="margin:0">蜡烛移动</label>
+  </div>
+  <div class="row">
+    <label for="m_playDir" style="margin:0;white-space:nowrap">方向</label>
+    <select id="m_playDir">
+      <option value="away">远离镜面</option>
+      <option value="toward">靠近镜面</option>
+      <option value="pingpong" selected>来回</option>
+    </select>
+  </div>
+  <label for="m_speedRange">速度 = <span id="m_speedVal">1.0</span>×</label>
+  <input type="range" id="m_speedRange" min="0.1" max="5" value="1" step="0.1" aria-describedby="m_speedVal">
+
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="m_playBtn" data-label="播放"></button>
+    <button type="button" class="secondary" id="m_resetBtn" data-label="重置"></button>
+  </div>
+
+  <div class="readout" id="m_readout"></div>
+  <p class="sr-only" id="m_srLive" role="status" aria-live="polite"></p>
+</aside>
+
+<div class="lab-main">
+  <div class="stage">
+    <canvas id="m_cv" role="img" aria-label="平面镜成像演示：镜子左侧的蜡烛在镜中成正立等大的虚像，物与像关于镜面对称" aria-describedby="m_cvDesc" style="aspect-ratio:16/10"></canvas>
+    <p class="sr-only" id="m_cvDesc">物距 25 厘米，像距 25 厘米，成正立等大的虚像。</p>
+    <div class="legend">
+      <span id="m_lgObj" style="--c:#e74c3c">物</span>
+      <span id="m_lgImg" style="--c:#2980b9">虚像</span>
+      <span id="m_lgRay" style="--c:#f39c12">光路</span>
+    </div>
+    <div class="hint">拖动蜡烛（左右改物距，上下改物高）</div>
+  </div>
+</div>
+</div>
+
+</main>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/optics.js"></script>
+<script>
+(function () {
+  if (window.IJLab && IJLab.tabs) IJLab.tabs();
+})();
+</script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('cv');
+  var opt = new OpticsCanvas(canvas, { scale: 4 });
+
+  var angle = 45;
+  var rayLen = 60;
+  var playing = false;
+  var playDir = 1;
+  var rafId = null;
+  var dragging = false;
+
+  function draw() {
+    var TH = App.getTheme();
+    var ink2 = IJP.get('ink2');
+    opt.clear();
+    var shown = angle.toFixed(1);
+
+    opt.drawHorizontalMirror(-80, 80, 0);
+    opt.drawVerticalNormal(0, -40, 40, ink2);
+
+    var rad = angle * Math.PI / 180;
+    var ix = -rayLen * Math.sin(rad);
+    var iy = rayLen * Math.cos(rad);
+    opt.drawArrowRay(ix, iy, 0, 0, TH.ray1, 0.55);
+    opt.drawArrowRay(0, 0, rayLen * Math.sin(rad), rayLen * Math.cos(rad), TH.ray2, 0.55);
+
+    opt.drawAngleArc(0, 0, 18, Math.PI / 2, Math.PI / 2 + rad, TH.ray1, 'θ₁=' + shown + '°');
+    opt.drawAngleArc(0, 0, 26, Math.PI / 2 - rad, Math.PI / 2, TH.ray2, 'θ₂=' + shown + '°');
+
+    opt.drawPoint(0, 0, IJP.get('ink'), 'O');
+
+    document.getElementById('lgIn').style.setProperty('--c', TH.ray1);
+    document.getElementById('lgRe').style.setProperty('--c', TH.ray2);
+    document.getElementById('lgNm').style.setProperty('--c', ink2);
+
+    document.getElementById('aVal').textContent = shown;
+    document.getElementById('aRange').value = angle;
+    document.getElementById('readout').innerHTML =
+      '入射角 θ₁ = <b>' + shown + '°</b><br>' +
+      '反射角 θ₂ = <b>' + shown + '°</b><br>' +
+      '<span class="hw-only">关系：<b>θ₁ = θ₂</b>（反射定律）</span>';
+  }
+
+  function announce() {
+    var msg = '入射角 ' + angle.toFixed(1) + ' 度，反射角 ' + angle.toFixed(1) + ' 度，两角相等。';
+    var live = document.getElementById('srLive');
+    var desc = document.getElementById('cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  document.getElementById('aRange').addEventListener('input', function(e) {
+    angle = parseFloat(e.target.value); draw();
+  });
+  document.getElementById('aRange').addEventListener('change', announce);
+  document.getElementById('speedRange').addEventListener('input', function(e) {
+    document.getElementById('speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  function startDrag(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    var wx = w[0], wy = w[1];
+    var rad = angle * Math.PI / 180;
+    var ix = -rayLen * Math.sin(rad), iy = rayLen * Math.cos(rad);
+    var dx = -ix, dy = -iy;
+    var tt = Math.max(0, Math.min(1, ((wx - ix) * dx + (wy - iy) * dy) / (dx*dx + dy*dy)));
+    var px = ix + tt * dx, py = iy + tt * dy;
+    if (Math.hypot(wx - px, wy - py) < 20 || (wy > 0 && wx < 0)) {
+      dragging = true; stopPlay();
+      updateAngle(wx, wy); e.preventDefault();
+    }
+  }
+  function moveDrag(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    updateAngle(w[0], w[1]);
+  }
+  function updateAngle(wx, wy) {
+    if (wy <= 0 || wx >= 0) return;
+    var deg = Math.atan2(-wx, wy) * 180 / Math.PI;
+    angle = Math.max(0, Math.min(85, Math.round(deg * 10) / 10));
+    draw();
+  }
+  function endDrag() { if (dragging) { dragging = false; announce(); } }
+
+  canvas.addEventListener('mousedown', startDrag);
+  canvas.addEventListener('mousemove', moveDrag);
+  canvas.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('mouseleave', endDrag);
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  canvas.addEventListener('touchmove', moveDrag, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var mode = document.getElementById('playDir').value;
+    var spd = parseFloat(document.getElementById('speedRange').value) * 0.5;
+    var dir = mode === 'increase' ? 1 : mode === 'decrease' ? -1 : playDir;
+    angle += dir * spd;
+    if (angle > 85) { angle = 85; if (mode === 'pingpong') playDir = -1; }
+    if (angle < 0)  { angle = 0;  if (mode === 'pingpong') playDir = 1; }
+    angle = Math.round(angle * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    angle = 45; playDir = 1;
+    document.getElementById('speedRange').value = 1;
+    document.getElementById('speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+
+  draw();
+  announce();
+  IJLab.init({
+    panel: 'reflect',
+    question: '保持镜面水平，改变入射角 θ₁，反射角 θ₂ 会怎样变化？',
+    guess: {
+      q: '先猜：反射角与入射角的关系是？',
+      options: ['反射角总是等于入射角', '入射角越大，反射角越小', '反射角总固定在 45°']
+    },
+    tip: '拖动滑块或入射光线，测 3 组不同的入射角和反射角。',
+    record: {
+      cols: ['入射角 θ₁', '反射角 θ₂'],
+      get: function () { return [angle.toFixed(1) + '°', angle.toFixed(1) + '°']; }
+    },
+    conclude: {
+      q: '对照记录的数据，你能得出什么结论？',
+      options: ['反射角等于入射角', '入射角大于反射角', '入射角小于反射角'],
+      answer: 0,
+      hint: '比较记录表里每一行两个角的大小。',
+      law: '光的反射定律：反射光线、入射光线和法线在同一平面内；反射光线与入射光线分居法线两侧；反射角等于入射角。'
+    }
+  });
+
+  IJVersion.render({ page: 3 });
+})();
+</script>
+<script>
+(function(){
+  App.injectTopbar();
+
+  document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+  IJIcon.paint(document.getElementById('m_playBtn'), 'play', 14);
+  IJIcon.paint(document.getElementById('m_resetBtn'), 'reset', 14);
+
+  var canvas = document.getElementById('m_cv');
+  var opt = new OpticsCanvas(canvas, { scale: 4 });
+
+  var u = 25;
+  var candleH = 12;
+  var MIN_H = 4, MAX_H = 28;
+  var playing = false, playDir = 1, rafId = null;
+  var dragging = false, dragOffX = 0, dragOffY = 0;
+
+  function draw() {
+    var TH = App.getTheme();
+    var ink = IJP.get('ink');
+    opt.clear();
+
+    opt.drawVerticalMirror(0, 35, -35);
+
+    /* 物：颜色走主题默认，色盲模式自动灰阶 */
+    opt.drawCandle(-u, candleH, null, null, TH.obj);
+    opt.drawLabel(-u, candleH, '物', TH.obj);
+
+    /* 虚像 */
+    opt.drawImageCandle(u, candleH, true);
+    opt.drawLabel(u, candleH, '虚像', TH.img);
+
+    /* 物像连线（对称轴） */
+    opt.drawDashedRay(-u, candleH, 0, candleH, IJP.get('axis'));
+    opt.drawDashedRay(0, candleH, u, candleH, IJP.get('axis'));
+
+    /* 光路 */
+    if (document.getElementById('m_showRay').checked) {
+      opt.drawArrowRay(-u, candleH, 0, candleH, TH.ray3, 0.5);
+      opt.drawArrowRay(0, candleH, -u * 0.8, candleH + candleH * 0.6, TH.ray3, 0.5);
+    }
+
+    opt.drawPoint(0, 0, ink, 'O');
+
+    document.getElementById('m_lgObj').style.setProperty('--c', TH.obj);
+    document.getElementById('m_lgImg').style.setProperty('--c', TH.img);
+    document.getElementById('m_lgRay').style.setProperty('--c', TH.ray3);
+
+    document.getElementById('m_uVal').textContent = u.toFixed(1);
+    document.getElementById('m_uRange').value = u;
+
+    document.getElementById('m_readout').innerHTML =
+      '物距 = <b>' + u.toFixed(1) + '</b> cm<br>' +
+      '像距 = <b>' + u.toFixed(1) + '</b> cm<span class="hw-only">（与物距相等）</span><br>' +
+      '<span class="hw-only">像的性质：<b>正立、等大、虚像</b><br>' +
+      '物像关于镜面对称</span>';
+  }
+
+  function announce() {
+    var msg = '物距 ' + u.toFixed(1) + ' 厘米，像距 ' + u.toFixed(1) + ' 厘米，物高 ' +
+      candleH.toFixed(1) + ' 厘米，成正立等大的虚像，物与像关于镜面对称。';
+    var live = document.getElementById('m_srLive');
+    var desc = document.getElementById('m_cvDesc');
+    if (live) live.textContent = msg;
+    if (desc) desc.textContent = msg;
+  }
+
+  document.getElementById('m_uRange').addEventListener('input', function(e) { u = parseFloat(e.target.value); draw(); });
+  document.getElementById('m_uRange').addEventListener('change', announce);
+  document.getElementById('m_showRay').addEventListener('change', function() { draw(); announce(); });
+  document.getElementById('m_speedRange').addEventListener('input', function(e) {
+    document.getElementById('m_speedVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  function startDrag(e) {
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    var wx = w[0], wy = w[1];
+    if (Math.abs(wx - (-u)) < 10 && wy > -3 && wy < candleH + 6) {
+      dragging = true;
+      dragOffX = wx - (-u);
+      dragOffY = wy - candleH;
+      stopPlay();
+      e.preventDefault();
+    }
+  }
+  function moveDrag(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    var rect = canvas.getBoundingClientRect();
+    var t = e.touches ? e.touches[0] : e;
+    var w = opt.toWorld(t.clientX - rect.left, t.clientY - rect.top);
+    u = Math.max(5, Math.min(50, -(w[0] - dragOffX)));
+    candleH = Math.max(MIN_H, Math.min(MAX_H, w[1] - dragOffY));
+    u = Math.round(u * 10) / 10;
+    candleH = Math.round(candleH * 10) / 10;
+    draw();
+  }
+  function endDrag() { if (dragging) { dragging = false; announce(); } }
+
+  canvas.addEventListener('mousedown', startDrag);
+  canvas.addEventListener('mousemove', moveDrag);
+  canvas.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('mouseleave', endDrag);
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  canvas.addEventListener('touchmove', moveDrag, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+
+  function setPlayLabel(txt, icon) {
+    var b = document.getElementById('m_playBtn');
+    b.setAttribute('data-label', txt);
+    b.innerHTML = IJIcon.svg(icon, 14) + '<span>' + txt + '</span>';
+  }
+  function stopPlay() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setPlayLabel('播放', 'play');
+    document.getElementById('m_playBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function tick() {
+    if (!playing) return;
+    var mode = document.getElementById('m_playDir').value;
+    var spd = parseFloat(document.getElementById('m_speedRange').value) * 0.4;
+    var dir = mode === 'away' ? 1 : mode === 'toward' ? -1 : playDir;
+    u += dir * spd;
+    if (u > 50) { u = 50; if (mode === 'pingpong') playDir = -1; }
+    if (u < 5)  { u = 5;  if (mode === 'pingpong') playDir = 1; }
+    u = Math.round(u * 10) / 10;
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('m_playBtn').addEventListener('click', function() {
+    if (playing) { stopPlay(); announce(); }
+    else {
+      if (!document.getElementById('m_playCandle').checked) {
+        IJToast.show('请先勾选「蜡烛移动」', 2400);
+        return;
+      }
+      playing = true; playDir = 1;
+      setPlayLabel('暂停', 'pause');
+      document.getElementById('m_playBtn').setAttribute('aria-pressed', 'true');
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  document.getElementById('m_resetBtn').addEventListener('click', function() {
+    u = 25; candleH = 12; playDir = 1;
+    document.getElementById('m_playCandle').checked = false;
+    document.getElementById('m_speedRange').value = 1;
+    document.getElementById('m_speedVal').textContent = '1.0';
+    stopPlay(); draw(); announce();
+    IJToast.show('已重置为初始状态', 1800);
+  });
+
+  window.addEventListener('themechange', draw);
+  window.addEventListener('modechange', draw);
+  window.addEventListener('resize', function() { opt._initHiDPI(); draw(); });
+  draw();
+  announce();
+  IJLab.init({
+    panel: 'mirror',
+    question: '改变蜡烛到镜面的距离，像的大小、到镜面的距离和正倒会怎么变？',
+    guess: {
+      q: '先猜：物体离镜面越远，像会怎样？',
+      options: ['像变小，到镜面的距离比物距小', '像大小不变，到镜面的距离仍等于物距', '像变大，到镜面的距离大于物距']
+    },
+    tip: '拖动蜡烛或滑块改变物距，观察像的位置和大小。',
+    record: {
+      cols: ['物距/cm', '像距/cm', '像高/cm'],
+      get: function () { return [u.toFixed(1), u.toFixed(1), candleH.toFixed(1)]; }
+    },
+    conclude: {
+      q: '平面镜成像的特点是？',
+      options: ['像与物大小相等，像到镜面的距离等于物到镜面的距离，成正立虚像', '像比物大，像到镜面的距离大于物距', '像与物对称，但像是倒立的实像'],
+      answer: 0,
+      hint: '观察像与物是否一样大、到镜面的距离是否相等。',
+      law: '平面镜成像特点：正立、等大、虚像；像与物到镜面的距离相等，像与物的连线与镜面垂直（物像关于镜面对称）。'
+    }
+  });
+
+  IJVersion.render({ page: 3 });
+})();
+</script>
+</body>
+</html>
