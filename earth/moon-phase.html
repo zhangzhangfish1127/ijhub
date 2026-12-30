@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>月相变化与日月食 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage { position: relative; }
+  .stage canvas { touch-action: none; display: block; width: 100%; }
+  .mode-tabs { display: flex; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+  .mode-tab { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2); font-size: 13px; cursor: pointer; font-family: inherit; line-height: 1.4; }
+  .mode-tab:hover { border-color: var(--brand-ink); color: var(--brand-ink); }
+  .mode-tab.active { background: var(--brand-ink); border-color: var(--brand-ink); color: #fff; font-weight: 600; }
+  html[data-color-mode="on"] .mode-tab.active { background: #555; border-color: #555; color: #fff; }
+  .gl-labels { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .gl-labels span { position: absolute; transform: translate(-50%, -150%); font-size: 11px; letter-spacing: 0.04em; color: rgba(232,236,244,.86); white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.85); }
+  .gl-labels span.hi { color: #FFB454; font-weight: 600; }
+  .gl-pill { position: absolute; left: 12px; bottom: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(11,15,26,.78); border: 1px solid rgba(200,210,230,.16); color: #E8ECF4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; letter-spacing: 0.02em; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; max-width: calc(100% - 24px); }
+  .gl-pill b { color: #FFB454; font-weight: 600; }
+  .view-box { position: absolute; right: 12px; top: 12px; width: 112px; padding: 8px 8px 7px; border-radius: 10px; background: rgba(11,15,26,.80); border: 1px solid rgba(200,210,230,.16); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; text-align: center; }
+  .view-box canvas { width: 96px; height: 96px; display: block; margin: 0 auto 5px; }
+  .view-cap { font-size: 11px; line-height: 1.3; color: #E8ECF4; }
+  .gl-fallback { display: flex; align-items: center; justify-content: center; aspect-ratio: 16/10; background: #05070D; color: #8E99AD; font-size: 13px; text-align: center; padding: 16px; border-radius: 12px; }
+  .info-panel { margin: 10px 0 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; color: var(--ink-2); max-height: 220px; overflow-y: auto; flex-shrink: 0; }
+  .info-panel h3 { margin: 0 0 8px; color: var(--ink); font-size: 16px; }
+  .info-panel p { margin: 0 0 8px; line-height: 1.8; font-size: 13px; text-indent: 2em; color: var(--ink-2); }
+  .info-panel p:last-child { margin-bottom: 0; }
+  .info-panel .highlight { color: var(--warn-ink); font-weight: bold; }
+  .scale-note { margin: 0 0 10px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .nav-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 760px) { .gl-labels span { font-size: 10px; } .view-box { width: 94px; } .view-box canvas { width: 78px; height: 78px; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html">← 返回主页</a>
+<h1>月相变化与日月食</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>月相</th><th>月龄（天）</th><th>日地月夹角</th></tr></thead>
+    <tbody>
+      <tr><td>新月</td><td>0</td><td>0°</td></tr>
+      <tr><td>蛾眉月</td><td>1~6</td><td>18°~108°</td></tr>
+      <tr><td>上弦月</td><td>7.4</td><td>90°</td></tr>
+      <tr><td>盈凸月</td><td>8~14</td><td>108°~171°</td></tr>
+      <tr><td>满月</td><td>14.8</td><td>180°</td></tr>
+      <tr><td>亏凸月</td><td>15~22</td><td>189°~252°</td></tr>
+      <tr><td>下弦月</td><td>22.1</td><td>270°</td></tr>
+      <tr><td>残月</td><td>23~29</td><td>288°~360°</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+  <p class="scale-note">为便于观察，地月大小与距离做了放大，非真实比例。</p>
+
+  <div id="phaseControls">
+    <label>月龄 = <span id="ageVal">7.40</span> 天
+      <input type="range" id="ageRange" min="0" max="29.53" value="7.4" step="0.01">
+    </label>
+  </div>
+
+  <div id="eclipseControls" style="display:none;">
+    <label>演示速度 = <span id="eclSpeedVal">1.0</span> ×
+      <input type="range" id="eclSpeedRange" min="0.3" max="3" value="1" step="0.1">
+    </label>
+    <div class="scale-note">自动循环演示中</div>
+  </div>
+
+  <label id="speedControl">时间流速 = <span id="speedVal">1.0</span> 天/秒
+    <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1">
+  </label>
+
+  <div class="row"><input type="checkbox" id="rayToggle" checked><label for="rayToggle" style="margin:0">显示太阳光线</label></div>
+  <div class="row" id="orbitControl"><input type="checkbox" id="orbitToggle" checked><label for="orbitToggle" style="margin:0">显示月球轨道</label></div>
+  <div class="row" id="lineControl"><input type="checkbox" id="lineToggle" checked><label for="lineToggle" style="margin:0">显示日地月连线</label></div>
+
+  <button id="playBtn" type="button">暂停</button>
+  <button id="resetBtn" type="button" class="secondary">重置</button>
+
+  <div class="readout" id="readout"></div>
+  <div class="nav-hint" id="navHint">拖动旋转 · 滚轮 / 双指缩放 · 拖动月龄滑块改变月相</div>
+</aside>
+
+<main id="main-content" class="lab-main">
+  <div class="mode-tabs" role="tablist" aria-label="演示模式">
+    <button class="mode-tab active" type="button" data-mode="phase" role="tab" aria-selected="true">月相变化</button>
+    <button class="mode-tab" type="button" data-mode="solar" role="tab" aria-selected="false">日食演示</button>
+    <button class="mode-tab" type="button" data-mode="lunar" role="tab" aria-selected="false">月食演示</button>
+  </div>
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" aria-label="日地月三维模型，可拖动旋转、缩放"></canvas>
+    <div class="gl-labels" id="labels"></div>
+    <div class="view-box">
+      <canvas id="view2d" width="220" height="220" aria-hidden="true"></canvas>
+      <div class="view-cap" id="viewCap">从地球看</div>
+    </div>
+    <div class="gl-pill" id="stagePill" aria-live="polite">月龄 7.40 天</div>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3 id="infoTitle">月相变化的原理</h3>
+    <div id="infoBody"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/three.min.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var stage = canvas.parentNode;
+  var labelsEl = document.getElementById('labels');
+  var pillEl = document.getElementById('stagePill');
+  var viewBox = document.querySelector('.view-box');
+  if (!canvas) return;
+
+  var probe = document.createElement('canvas');
+  var hasGL = false;
+  try { hasGL = !!(window.WebGLRenderingContext && (probe.getContext('webgl2') || probe.getContext('webgl'))); } catch (e) {}
+  if (!hasGL || !window.THREE) {
+    canvas.style.display = 'none';
+    labelsEl.style.display = 'none';
+    pillEl.style.display = 'none';
+    viewBox.style.display = 'none';
+    var fb = document.createElement('div');
+    fb.className = 'gl-fallback';
+    fb.textContent = '当前设备或浏览器不支持 WebGL，无法显示 3D 日地月模型。';
+    stage.appendChild(fb);
+    return;
+  }
+
+  /* ---------------------------------------------------------------------
+     常量与状态
+     --------------------------------------------------------------------- */
+  var TAU = Math.PI * 2;
+  var SYNODIC = 29.53;
+  var SUN_DIST = 8.6, SUN_R = 1.25;
+  var R_E = 1.15, R_M = 0.36, ORBIT = 4.0;
+
+  var mode = 'phase';
+  var age = 7.4;
+  var savedPhaseAge = 7.4;
+  var speed = 1;
+  var playing = true;
+  var eclipseProgress = 0;
+  var eclipseDir = 1;
+  var eclipseSpeed = 1;
+  var showRay = true, showOrbit = true, showLine = true;
+
+  var ageValEl = document.getElementById('ageVal');
+  var ageRangeEl = document.getElementById('ageRange');
+  var speedValEl = document.getElementById('speedVal');
+  var readoutEl = document.getElementById('readout');
+  var playBtn = document.getElementById('playBtn');
+  var view2d = document.getElementById('view2d');
+  var viewCap = document.getElementById('viewCap');
+  var vg = view2d.getContext('2d');
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function getPhaseAngle(a) { return (a / SYNODIC) * TAU; }
+  function getIllumination(a) { return (1 - Math.cos(getPhaseAngle(a))) / 2; }
+  function getPhaseName(a) {
+    if (a < 1.85 || a > 27.68) return '新月';
+    if (a < 5.54) return '蛾眉月';
+    if (a < 9.23) return '上弦月';
+    if (a < 12.91) return '盈凸月';
+    if (a < 16.60) return '满月';
+    if (a < 20.29) return '亏凸月';
+    if (a < 23.98) return '下弦月';
+    return '残月';
+  }
+  function getPhaseIndex(a) {
+    if (a < 1.85 || a > 27.68) return 0;
+    if (a < 5.54) return 1;
+    if (a < 9.23) return 2;
+    if (a < 12.91) return 3;
+    if (a < 16.60) return 4;
+    if (a < 20.29) return 5;
+    if (a < 23.98) return 6;
+    return 7;
+  }
+  function solarStatus() {
+    var d = Math.abs((0.5 - eclipseProgress) * 5);
+    if (d < 0.5) return '日全食';
+    if (d < 2.0) return '日偏食';
+    return '未发生日食';
+  }
+  function lunarStatus() {
+    var d = Math.abs((0.5 - eclipseProgress) * 4);
+    if (d < 0.25) return '月全食';
+    if (d < 1.95) return '月偏食';
+    return '未发生月食';
+  }
+  function pseudo(seed) {
+    var x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  /* 纹理：地球与月球都用程序化 canvas 生成 */
+  function makeEarthTexture() {
+    var w = 1024, h = 512;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var c = cv.getContext('2d');
+    var seed = 20261230;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    var g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0a2440'); g.addColorStop(0.5, '#11507f'); g.addColorStop(1, '#0a2440');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (var b = 0; b < 26; b++) {
+      c.fillStyle = 'rgba(48,116,168,' + (0.05 + rnd() * 0.08) + ')';
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 40 + rnd() * 90, 10 + rnd() * 30, 0, 0, TAU); c.fill();
+    }
+    function P(lon, lat) { return [(lon + 180) / 360 * w, (90 - lat) / 180 * h]; }
+    function land(pts, color) {
+      c.beginPath();
+      for (var i = 0; i < pts.length; i++) {
+        var q = P(pts[i][0], pts[i][1]);
+        if (i === 0) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]);
+      }
+      c.closePath(); c.fillStyle = color; c.fill();
+    }
+    land([[-168,65],[-140,70],[-120,72],[-95,74],[-80,70],[-62,60],[-52,48],[-66,44],[-75,35],[-82,25],[-92,20],[-105,20],[-115,28],[-125,38],[-135,48],[-150,56],[-168,60]], '#3e6b3b');
+    land([[-80,10],[-68,12],[-60,5],[-52,4],[-42,-10],[-38,-22],[-48,-32],[-58,-42],[-66,-52],[-72,-44],[-72,-30],[-78,-10],[-80,0]], '#3f743f');
+    land([[-16,35],[-5,36],[10,34],[30,32],[38,20],[44,10],[52,10],[50,-5],[42,-15],[38,-25],[30,-32],[20,-35],[14,-25],[10,-5],[8,5],[-8,10],[-16,20]], '#6b7a48');
+    land([[-10,43],[0,50],[10,55],[20,60],[30,68],[50,72],[75,75],[105,75],[140,72],[170,68],[178,60],[160,55],[145,45],[135,35],[122,25],[108,20],[100,10],[92,20],[80,25],[72,30],[60,28],[52,25],[45,38],[38,42],[28,38],[15,38],[5,42],[-5,40]], '#4d7245');
+    land([[112,-22],[122,-18],[132,-12],[142,-12],[150,-20],[153,-30],[147,-38],[138,-36],[128,-34],[115,-34],[112,-28]], '#8a7848');
+    land([[-50,60],[-42,68],[-30,75],[-20,82],[-35,84],[-55,80],[-58,70]], '#dfe9f2');
+    var deserts = [[15,20,55,13],[48,20,30,11],[132,-25,32,11],[-105,32,22,10],[-65,-25,18,9]];
+    for (var d = 0; d < deserts.length; d++) {
+      var q = P(deserts[d][0], deserts[d][1]);
+      c.fillStyle = 'rgba(190,164,104,0.55)';
+      c.beginPath(); c.ellipse(q[0], q[1], deserts[d][2], deserts[d][3], 0, 0, TAU); c.fill();
+    }
+    c.fillStyle = '#eaf3fb'; c.fillRect(0, 0, w, h * 0.055);
+    c.fillStyle = 'rgba(234,243,251,0.92)'; c.fillRect(0, h * 0.935, w, h * 0.065);
+    for (var cl = 0; cl < 110; cl++) {
+      c.fillStyle = 'rgba(255,255,255,' + (0.05 + rnd() * 0.13) + ')';
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 14 + rnd() * 34, 4 + rnd() * 9, rnd() * 0.5 - 0.25, 0, TAU); c.fill();
+    }
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
+  function makeMoonTexture() {
+    var w = 512, h = 256;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var c = cv.getContext('2d');
+    var seed = 77;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    c.fillStyle = '#b9bac6'; c.fillRect(0, 0, w, h);
+    for (var m = 0; m < 26; m++) {
+      c.fillStyle = 'rgba(110,112,128,' + (0.25 + rnd() * 0.3) + ')';
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 14 + rnd() * 46, 10 + rnd() * 24, rnd() * Math.PI, 0, TAU); c.fill();
+    }
+    for (var i = 0; i < 90; i++) {
+      var x = rnd() * w, y = rnd() * h, r = 1.5 + rnd() * 6;
+      c.fillStyle = 'rgba(238,238,248,0.45)';
+      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(96,98,116,0.45)';
+      c.beginPath(); c.arc(x + r * 0.18, y + r * 0.18, r * 0.72, 0, TAU); c.fill();
+    }
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
+
+  /* ---------------------------------------------------------------------
+     场景
+     --------------------------------------------------------------------- */
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x05070D, 1);
+  var scene = new THREE.Scene();
+  var FOV = 40;
+  var camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 4000);
+
+  scene.add(new THREE.AmbientLight(0x8fa3c7, 0.26));
+  var sunLight = new THREE.PointLight(0xfff0d0, 2.3, 0, 0);
+  sunLight.position.set(SUN_DIST, 0, 0);
+  scene.add(sunLight);
+
+  (function () {
+    var n = 1500, pos = new Float32Array(n * 3), seed = 1357;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    for (var i = 0; i < n; i++) {
+      var u = rnd() * 2 - 1, th = rnd() * TAU, s2 = Math.sqrt(1 - u * u), r = 1000;
+      pos[i * 3] = Math.cos(th) * s2 * r;
+      pos[i * 3 + 1] = u * r;
+      pos[i * 3 + 2] = Math.sin(th) * s2 * r;
+    }
+    var sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ea, size: 1.3, sizeAttenuation: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+    stars.name = 'stars';
+    scene.add(stars);
+  })();
+
+  /* 太阳 */
+  var sunPos = new THREE.Vector3(SUN_DIST, 0, 0);
+  var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 32, 24), new THREE.MeshBasicMaterial({ color: 0xffb454 }));
+  sunMesh.position.copy(sunPos);
+  scene.add(sunMesh);
+  (function () {
+    var gc = document.createElement('canvas'); gc.width = gc.height = 128;
+    var g2 = gc.getContext('2d');
+    var grd = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,214,150,0.95)');
+    grd.addColorStop(0.25, 'rgba(255,160,70,0.5)');
+    grd.addColorStop(0.62, 'rgba(255,120,40,0.10)');
+    grd.addColorStop(1, 'rgba(255,120,40,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sp.scale.setScalar(SUN_R * 5.4);
+    sp.position.copy(sunPos);
+    scene.add(sp);
+  })();
+
+  /* 地球 */
+  var earthMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(R_E, 56, 40),
+    new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.9, metalness: 0 })
+  );
+  scene.add(earthMesh);
+  (function () {
+    var atmo = new THREE.Mesh(new THREE.SphereGeometry(R_E * 1.04, 40, 28), new THREE.MeshBasicMaterial({ color: 0x4f9bff, transparent: true, opacity: 0.10, side: THREE.BackSide, depthWrite: false }));
+    scene.add(atmo);
+  })();
+
+  /* 月球 */
+  var moonMat = new THREE.MeshStandardMaterial({ map: makeMoonTexture(), roughness: 0.95, metalness: 0 });
+  var moonMesh = new THREE.Mesh(new THREE.SphereGeometry(R_M, 40, 28), moonMat);
+  scene.add(moonMesh);
+
+  /* 月球轨道 */
+  var orbitLine = (function () {
+    var pts = [];
+    for (var i = 0; i <= 160; i++) {
+      var a = i / 160 * TAU;
+      pts.push(new THREE.Vector3(Math.cos(a) * ORBIT, 0, Math.sin(a) * ORBIT));
+    }
+    var line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x8e99ad, transparent: true, opacity: 0.36 }));
+    scene.add(line);
+    return line;
+  })();
+
+  /* 太阳光线：3 条平行光 */
+  var rayLines = (function () {
+    var pts = new Float32Array(3 * 2 * 3);
+    var offs = [-0.85, 0, 0.85];
+    for (var i = 0; i < 3; i++) {
+      var o = offs[i];
+      pts[i * 6] = SUN_DIST - SUN_R * 1.15; pts[i * 6 + 1] = o; pts[i * 6 + 2] = 0;
+      pts[i * 6 + 3] = R_E * 1.03; pts[i * 6 + 4] = o; pts[i * 6 + 5] = 0;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    var seg = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.35 }));
+    scene.add(seg);
+    return seg;
+  })();
+
+  /* 连线：日—地、地—月 */
+  var sunEarthLine = (function () {
+    var pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(SUN_DIST, 0, 0)];
+    var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.22 }));
+    scene.add(line);
+    return line;
+  })();
+  var earthMoonLine = (function () {
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.45 }));
+    scene.add(line);
+    return line;
+  })();
+
+  /* 影锥：日食时月球的本影（朝向地球），月食时地球的本影（背向太阳） */
+  function makeCone(rTop, rBottom, color, opacity) {
+    var geo = new THREE.CylinderGeometry(rTop, rBottom, 1, 28, 1, true);
+    var mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity, side: THREE.DoubleSide, depthWrite: false });
+    var m = new THREE.Mesh(geo, mat);
+    m.visible = false;
+    scene.add(m);
+    return m;
+  }
+  var solarCone = makeCone(0.12, 0.44, 0x9ec9ff, 0.18);
+  var lunarCone = makeCone(0.30, 0.95, 0x8a6a7a, 0.26);
+  var Y_AXIS = new THREE.Vector3(0, 1, 0);
+  (function () {
+    lunarCone.position.set(-2.3, 0, 0);
+    var q = new THREE.Quaternion().setFromUnitVectors(Y_AXIS, new THREE.Vector3(-1, 0, 0));
+    lunarCone.quaternion.copy(q);
+    lunarCone.scale.set(1, 4.6, 1);
+  })();
+
+  /* ---------------------------------------------------------------------
+     标签
+     --------------------------------------------------------------------- */
+  function mkLabel(text, hi) {
+    var s = document.createElement('span');
+    s.textContent = text;
+    if (hi) s.className = 'hi';
+    s.style.display = 'none';
+    labelsEl.appendChild(s);
+    return s;
+  }
+  var lblSun = mkLabel('太阳', true);
+  var lblEarth = mkLabel('地球');
+  var lblMoon = mkLabel('月球', true);
+
+  /* ---------------------------------------------------------------------
+     相机与交互
+     --------------------------------------------------------------------- */
+  var cssW = 0, cssH = 0;
+  var HOME = { az: Math.PI / 2, el: 0.62, dist: 14.5, tgt: new THREE.Vector3(2.2, 0, 0) };
+  var cam = { az: HOME.az, el: HOME.el, dist: HOME.dist, tgt: HOME.tgt.clone() };
+
+  function resize() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    cssW = w; cssH = h;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  var ptrs = {}, dragging = false, moved = 0, lastX = 0, lastY = 0, downX = 0, downY = 0, pinchD0 = 0, pinchStart = 14.5;
+  function pairDist() {
+    var ids = Object.keys(ptrs);
+    if (ids.length < 2) return 0;
+    var a = ptrs[ids[0]], b = ptrs[ids[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(ptrs);
+    if (ids.length === 1) {
+      dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+      downX = e.clientX; downY = e.clientY;
+    } else if (ids.length === 2) {
+      pinchD0 = pairDist(); pinchStart = cam.dist;
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!(e.pointerId in ptrs)) return;
+    ptrs[e.pointerId].x = e.clientX; ptrs[e.pointerId].y = e.clientY;
+    if (Object.keys(ptrs).length >= 2) {
+      var d = pairDist();
+      if (pinchD0 > 0 && d > 0) cam.dist = clamp(pinchStart * pinchD0 / d, 7, 32);
+      moved = 99;
+      return;
+    }
+    if (!dragging) return;
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    cam.az -= dx * 0.005;
+    cam.el = clamp(cam.el + dy * 0.004, -1.3, 1.3);
+  });
+  function endPointer(e) {
+    if (!(e.pointerId in ptrs)) return;
+    delete ptrs[e.pointerId];
+    var left = Object.keys(ptrs).length;
+    if (left === 0) dragging = false;
+    else if (left === 1) {
+      pinchD0 = 0;
+      var rest = ptrs[Object.keys(ptrs)[0]];
+      lastX = rest.x; lastY = rest.y;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.0012), 7, 32);
+  }, { passive: false });
+
+  function resetCamera() {
+    cam.az = HOME.az; cam.el = HOME.el; cam.dist = HOME.dist; cam.tgt.copy(HOME.tgt);
+  }
+
+  /* ---------------------------------------------------------------------
+     2D 预览：从地球看是什么样
+     --------------------------------------------------------------------- */
+  function drawCraters2d(g, cx, cy, R, alpha) {
+    for (var i = 0; i < 6; i++) {
+      var ang = pseudo(i * 7.3) * TAU, rr = pseudo(i * 11.7) * 0.7;
+      var px = cx + Math.cos(ang) * rr * R, py = cy + Math.sin(ang) * rr * R;
+      var pr = (0.05 + pseudo(i * 3.1) * 0.08) * R;
+      g.fillStyle = 'rgba(80,84,104,' + alpha + ')';
+      g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill();
+    }
+  }
+  function drawPhaseDisc(g, cx, cy, R, a) {
+    var phi = getPhaseAngle(a), cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+    var aRad = R * cosPhi, illum = (1 - cosPhi) / 2;
+    g.beginPath(); g.arc(cx, cy, R, 0, TAU);
+    g.fillStyle = '#1c2030'; g.fill();
+    if (illum < 0.005) return;
+    if (illum > 0.995) {
+      var grd = g.createRadialGradient(cx - R * 0.2, cy - R * 0.2, R * 0.1, cx, cy, R);
+      grd.addColorStop(0, '#f6f6ff'); grd.addColorStop(0.7, '#d9d9e4'); grd.addColorStop(1, '#9c9cb2');
+      g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fillStyle = grd; g.fill();
+      drawCraters2d(g, cx, cy, R, 0.32);
+      return;
+    }
+    g.beginPath();
+    g.moveTo(cx, cy - R);
+    if (sinPhi >= 0) g.arc(cx, cy, R, -Math.PI / 2, Math.PI / 2, false);
+    else g.arc(cx, cy, R, -Math.PI / 2, Math.PI / 2, true);
+    var aAbs = Math.max(Math.abs(aRad), 0.01);
+    var ellipseDir = sinPhi >= 0 ? (aRad < 0) : (aRad > 0);
+    g.ellipse(cx, cy, aAbs, R, 0, Math.PI / 2, -Math.PI / 2, ellipseDir);
+    g.closePath();
+    g.fillStyle = '#e8e8f2'; g.fill();
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
+    drawCraters2d(g, cx, cy, R, 0.28);
+    g.restore();
+  }
+  function drawPreview() {
+    var W = 220, H = 220, cx = 110, cy = 110;
+    vg.clearRect(0, 0, W, H);
+    if (mode === 'phase') {
+      drawPhaseDisc(vg, cx, cy, 86, age);
+      viewCap.textContent = '从地球看：' + getPhaseName(age);
+    } else if (mode === 'solar') {
+      var off = (0.5 - eclipseProgress) * 5;
+      var dx = off * 22;
+      var sg = vg.createRadialGradient(cx, cy, 4, cx, cy, 56);
+      sg.addColorStop(0, '#fff4c8'); sg.addColorStop(0.75, '#ffd45c'); sg.addColorStop(1, '#ffb03a');
+      vg.fillStyle = sg; vg.beginPath(); vg.arc(cx, cy, 52, 0, TAU); vg.fill();
+      vg.fillStyle = '#0b0f1a'; vg.beginPath(); vg.arc(cx + dx, cy, 54, 0, TAU); vg.fill();
+      vg.strokeStyle = 'rgba(190,205,235,.35)'; vg.lineWidth = 2;
+      vg.beginPath(); vg.arc(cx + dx, cy, 54, 0, TAU); vg.stroke();
+      viewCap.textContent = '从地球看：' + solarStatus();
+    } else {
+      var off2 = (0.5 - eclipseProgress) * 4;
+      var dx2 = off2 * 24;
+      var sh = vg.createRadialGradient(cx, cy, 8, cx, cy, 76);
+      sh.addColorStop(0, 'rgba(84,30,32,0.95)'); sh.addColorStop(0.7, 'rgba(58,20,26,0.75)'); sh.addColorStop(1, 'rgba(40,14,20,0)');
+      vg.fillStyle = sh; vg.beginPath(); vg.arc(cx, cy, 76, 0, TAU); vg.fill();
+      var mg = vg.createRadialGradient(cx + dx2 - 14, cy - 14, 4, cx + dx2, cy, 48);
+      mg.addColorStop(0, '#f4f4fb'); mg.addColorStop(0.7, '#d2d2de'); mg.addColorStop(1, '#9292a8');
+      vg.fillStyle = mg; vg.beginPath(); vg.arc(cx + dx2, cy, 46, 0, TAU); vg.fill();
+      vg.save();
+      vg.beginPath(); vg.arc(cx + dx2, cy, 46, 0, TAU); vg.clip();
+      vg.fillStyle = 'rgba(92,30,32,0.78)';
+      vg.beginPath(); vg.arc(cx, cy, 76, 0, TAU); vg.fill();
+      vg.restore();
+      viewCap.textContent = '从地球看：' + lunarStatus();
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     控件
+     --------------------------------------------------------------------- */
+  ageRangeEl.addEventListener('input', function (e) {
+    age = parseFloat(e.target.value);
+    savedPhaseAge = age;
+    ageValEl.textContent = age.toFixed(2);
+    playing = false;
+    playBtn.textContent = '继续';
+  });
+  document.getElementById('speedRange').addEventListener('input', function (e) {
+    speed = parseFloat(e.target.value);
+    speedValEl.textContent = speed.toFixed(1);
+  });
+  document.getElementById('eclSpeedRange').addEventListener('input', function (e) {
+    eclipseSpeed = parseFloat(e.target.value);
+    document.getElementById('eclSpeedVal').textContent = eclipseSpeed.toFixed(1);
+  });
+  document.getElementById('rayToggle').addEventListener('change', function (e) { showRay = e.target.checked; });
+  document.getElementById('orbitToggle').addEventListener('change', function (e) { showOrbit = e.target.checked; });
+  document.getElementById('lineToggle').addEventListener('change', function (e) { showLine = e.target.checked; });
+
+  playBtn.addEventListener('click', function () {
+    playing = !playing;
+    playBtn.textContent = playing ? '暂停' : '继续';
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    age = 7.4; savedPhaseAge = 7.4;
+    eclipseProgress = 0; eclipseDir = 1;
+    playing = true; speed = 1; eclipseSpeed = 1;
+    ageRangeEl.value = age;
+    ageValEl.textContent = age.toFixed(2);
+    document.getElementById('speedRange').value = 1;
+    speedValEl.textContent = '1.0';
+    document.getElementById('eclSpeedRange').value = 1;
+    document.getElementById('eclSpeedVal').textContent = '1.0';
+    playBtn.textContent = '暂停';
+    resetCamera();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') resetCamera();
+  });
+
+  /* 模式切换 */
+  var tabs = document.querySelectorAll('.mode-tab');
+  for (var ti = 0; ti < tabs.length; ti++) {
+    tabs[ti].addEventListener('click', function () {
+      var newMode = this.getAttribute('data-mode');
+      if (newMode === mode) return;
+      if (mode === 'phase') savedPhaseAge = age;
+      for (var k = 0; k < tabs.length; k++) {
+        var on = tabs[k] === this;
+        tabs[k].classList.toggle('active', on);
+        tabs[k].setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      mode = newMode;
+      eclipseProgress = 0;
+      eclipseDir = 1;
+      playing = true;
+      playBtn.textContent = '暂停';
+
+      if (mode === 'phase') {
+        age = savedPhaseAge;
+        ageRangeEl.value = age;
+        ageValEl.textContent = age.toFixed(2);
+        document.getElementById('phaseControls').style.display = '';
+        document.getElementById('eclipseControls').style.display = 'none';
+        document.getElementById('speedControl').style.display = '';
+        document.getElementById('orbitControl').style.display = '';
+        document.getElementById('lineControl').style.display = '';
+        document.getElementById('navHint').textContent = '拖动旋转 · 滚轮 / 双指缩放 · 拖动月龄滑块改变月相';
+      } else {
+        document.getElementById('phaseControls').style.display = 'none';
+        document.getElementById('eclipseControls').style.display = '';
+        document.getElementById('speedControl').style.display = 'none';
+        document.getElementById('orbitControl').style.display = 'none';
+        document.getElementById('lineControl').style.display = 'none';
+        document.getElementById('navHint').textContent = '拖动旋转 · 滚轮 / 双指缩放 · 自动循环演示中';
+      }
+      updateInfoPanel();
+    });
+  }
+
+  var INFO = {
+    phase: {
+      title: '月相变化的原理',
+      body: '<p>月相是指从地球上看月球被太阳照亮的半球所呈现的形状变化。月球本身不发光，我们看到的月光是月球反射的太阳光。由于日、地、月三者相对位置不断变化，月球被照亮的半球朝向地球的部分也在不断改变，形成了我们看到的月相周期变化。</p>' +
+        '<p>在一个朔望月（约 29.53 天）中，月相依次经历：<span class="highlight">新月（朔）、蛾眉月、上弦月、盈凸月、满月（望）、亏凸月、下弦月、残月</span>，最后回到新月。新月时月球位于地球和太阳之间，被照亮的半球背对地球，从地球上看不到月亮；满月时地球位于月球和太阳之间，月球被完全照亮的一面朝向地球，此时月亮呈明亮的圆形。</p>' +
+        '<p>在上弦月（月龄约 7.4 天）时，从地球看月亮呈“右半亮、左半暗”的半月形状，此时月球、地球、太阳形成一个直角，月球位于太阳东侧 90°。下弦月（月龄约 22 天）时则相反，呈“左半亮、右半暗”的形状。</p>' +
+        '<p>值得注意的是，月相变化与月食不同：<span class="highlight">月相是正常的光照几何关系，每月都会如期发生</span>；而月食需要月球恰好运行到地球影子里，这要满足日地月严格共线，因此并不常见。此外，北半球和南半球看到的月相“方向”不同——北半球看到的盈月是右亮，而南半球则是左亮，这与观测者的朝向有关。</p>' +
+        '<p>月亮每天升起的时间也不同：新月与太阳同升同落，上弦月中午升起、午夜落下，满月傍晚升起、清晨落下，下弦月午夜升起、中午落下。这也解释了为什么我们有时能在白天看到月亮。</p>'
+    },
+    solar: {
+      title: '日食的形成与演示',
+      body: '<p>日食发生在月球运行到太阳和地球之间，且三者严格共线时。此时<span class="highlight">月球遮挡住太阳射向地球的光</span>，使地球上部分地区的人们看到太阳被部分或完全遮住的现象。</p>' +
+        '<p>日食分为三种类型：<span class="highlight">日全食</span>（月球完全遮住太阳，观测者处于月球本影区）、<span class="highlight">日环食</span>（月球看起来比太阳小，边缘露出环形光晕，观测者处于月球伪本影区）、<span class="highlight">日偏食</span>（观测者处于月球半影区，太阳部分被遮挡）。日全食时天空骤然变暗，肉眼可见太阳日冕层和闪烁的恒星。</p>' +
+        '<p>由于月球轨道面相对于地球轨道面（黄道面）倾斜约 5°，因此<span class="highlight">并不是每个新月都会发生日食</span>，只有当新月恰逢月球位于黄道面附近时才会出现。日食发生时，地球上不同位置的人们看到的景象不同，同一时间有些地方看到日全食，有些地方只看到日偏食，还有一些地方完全看不到。</p>' +
+        '<p>日食带宽度通常只有几十到几百千米，持续时间也只有几分钟，因此能观测到日全食是非常难得的体验。1922 年、2009 年、2024 年的日全食都曾引起全球天文爱好者的关注。</p>' +
+        '<p><span class="highlight">重要安全提醒：</span>观测日食时，绝对不能用肉眼或望远镜直接注视太阳，必须使用专业的太阳观测镜（如巴德膜）或通过投影法观测。普通的墨镜、烟熏玻璃、X 光片都无法有效过滤太阳的紫外线和红外线辐射，会造成不可逆的视网膜灼伤。</p>'
+    },
+    lunar: {
+      title: '月食的形成与演示',
+      body: '<p>月食发生在满月时，地球位于太阳和月球之间，且三者严格共线。此时<span class="highlight">地球挡住了太阳射向月球的光</span>，月球进入地球的影子中，从地球上看到月亮逐渐变暗甚至完全消失。</p>' +
+        '<p>月食分为三种类型：<span class="highlight">月全食</span>（月球完全进入地球本影，此时月球呈暗红色，即著名的“血月”）、<span class="highlight">月偏食</span>（月球部分进入地球本影，一部分变暗）、<span class="highlight">半影月食</span>（月球只进入地球半影，亮度略有下降但肉眼难以察觉）。</p>' +
+        '<p>月全食时月球呈现血红色，原因在于：太阳光经过地球大气层时，波长较短的蓝光、紫光被大气散射掉，只有波长较长的<span class="highlight">红光被折射到月球表面</span>。这正是我们在日出日落时看到的红色天空的同一原理——都是瑞利散射作用。</p>' +
+        '<p>和日食一样，由于月球轨道倾角约 5°，<span class="highlight">并不是每个满月都会发生月食</span>。但由于地球体积远大于月球，地球影子的锥面积也远大于月球影子，所以月食的发生频率比日食高一些。</p>' +
+        '<p>月食的观测范围比日食大得多——当地球夜半球上的人们（约占全球一半人口）都能同时看到月食，而日食的观测者只限于狭窄的日食带内。更重要的是，<span class="highlight">月食观测不需要任何防护设备</span>，直接用肉眼就可以安全观看，也可以用手机或相机拍摄，是一次完美的天文观测机会。</p>' +
+        '<p>我国古代将“月食”称为“天狗食月”，并在《诗经》中就有记载。现代天文学已经能够精确预测月食的发生时间和持续时间，例如 2025 年 3 月 14 日和 9 月 7 日都发生过月全食。</p>'
+    }
+  };
+  function updateInfoPanel() {
+    var info = INFO[mode];
+    document.getElementById('infoTitle').textContent = info.title;
+    document.getElementById('infoBody').innerHTML = info.body;
+  }
+
+  /* ---------------------------------------------------------------------
+     每帧更新
+     --------------------------------------------------------------------- */
+  var last = 0, mPos = new THREE.Vector3(), mTop = new THREE.Vector3(), earthTop = new THREE.Vector3(0, R_E * 0.98, 0);
+  var sunTop = new THREE.Vector3(SUN_DIST, SUN_R * 1.28, 0);
+  var tmpNdc = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+  var coneDir = new THREE.Vector3();
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = Math.min((now - last) / 1000, 0.08);
+    last = now;
+    if (!(dt > 0)) dt = 0;
+
+    if (playing) {
+      if (mode === 'phase') {
+        age += dt * speed;
+        if (age >= SYNODIC) age -= SYNODIC;
+        if (age < 0) age = 0;
+        savedPhaseAge = age;
+        ageRangeEl.value = age;
+        ageValEl.textContent = age.toFixed(2);
+      } else {
+        eclipseProgress += dt * eclipseSpeed * 0.25 * eclipseDir;
+        if (eclipseProgress > 1) { eclipseProgress = 1; eclipseDir = -1; }
+        else if (eclipseProgress < 0) { eclipseProgress = 0; eclipseDir = 1; }
+      }
+    }
+    if (!isFinite(age)) age = 0;
+    if (!isFinite(eclipseProgress)) eclipseProgress = 0;
+
+    /* 地球缓慢自转（装饰） */
+    earthMesh.rotation.y += dt * 0.16;
+
+    /* 月球位置 */
+    if (mode === 'phase') {
+      var phi = getPhaseAngle(age);
+      mPos.set(Math.cos(phi) * ORBIT, 0, Math.sin(phi) * ORBIT);
+    } else if (mode === 'solar') {
+      var off = (0.5 - eclipseProgress) * 5;
+      var alphaS = off * 0.06;
+      mPos.set(Math.cos(alphaS) * ORBIT, 0, Math.sin(alphaS) * ORBIT);
+    } else {
+      var off2 = (0.5 - eclipseProgress) * 4;
+      var alphaL = off2 * 0.06;
+      mPos.set(-Math.cos(alphaL) * ORBIT, 0, -Math.sin(alphaL) * ORBIT);
+    }
+    moonMesh.position.copy(mPos);
+
+    /* 月食时月球进入地球本影，颜色变暗红 */
+    if (mode === 'lunar') {
+      var ld = Math.abs((0.5 - eclipseProgress) * 4);
+      var shade = clamp(1 - ld / 1.95, 0, 1);
+      var s2 = (ld < 0.25) ? 1 : shade * 0.75;
+      moonMat.color.setRGB(1 - 0.38 * s2, 1 - 0.68 * s2, 1 - 0.70 * s2);
+    } else {
+      moonMat.color.setRGB(1, 1, 1);
+    }
+
+    /* 显示与隐藏 */
+    orbitLine.visible = (mode === 'phase') && showOrbit;
+    rayLines.visible = showRay;
+    var lineOn = (mode === 'phase') ? showLine : true;
+    sunEarthLine.visible = lineOn;
+    earthMoonLine.visible = lineOn;
+    if (lineOn) {
+      var arr = earthMoonLine.geometry.attributes.position.array;
+      arr[0] = 0; arr[1] = 0; arr[2] = 0;
+      arr[3] = mPos.x; arr[4] = mPos.y; arr[5] = mPos.z;
+      earthMoonLine.geometry.attributes.position.needsUpdate = true;
+    }
+
+    /* 影锥 */
+    solarCone.visible = (mode === 'solar');
+    if (mode === 'solar') {
+      coneDir.copy(mPos).multiplyScalar(-1).normalize();
+      var distM = mPos.length();
+      var lenS = Math.max(0.2, distM - R_E * 0.55);
+      solarCone.position.copy(mPos).addScaledVector(coneDir, lenS / 2);
+      tmpQ.setFromUnitVectors(Y_AXIS, coneDir);
+      solarCone.quaternion.copy(tmpQ);
+      solarCone.scale.set(1, lenS, 1);
+    }
+    lunarCone.visible = (mode === 'lunar');
+
+    /* 相机 */
+    var cp = Math.cos(cam.el), sp = Math.sin(cam.el);
+    camera.position.set(
+      cam.tgt.x + cam.dist * cp * Math.cos(cam.az),
+      cam.tgt.y + cam.dist * sp,
+      cam.tgt.z + cam.dist * cp * Math.sin(cam.az)
+    );
+    camera.lookAt(cam.tgt);
+
+    /* 读数 */
+    var pill = '';
+    if (mode === 'phase') {
+      var phi2 = getPhaseAngle(age);
+      var deg = (phi2 * 180 / Math.PI).toFixed(1);
+      var illum = getIllumination(age) * 100;
+      var name = getPhaseName(age);
+      readoutEl.innerHTML =
+        '月龄：<b>' + age.toFixed(2) + '</b> 天<br>' +
+        '相位角：<b>' + deg + '°</b><br>' +
+        '照亮比例：<b>' + illum.toFixed(1) + '%</b><br>' +
+        '月相：<b>' + name + '</b>';
+      pill = '月龄 <b>' + age.toFixed(2) + '</b> 天　·　月相 <b>' + name + '</b>　·　照亮 <b>' + illum.toFixed(1) + '%</b>';
+      var idx = getPhaseIndex(age);
+      var rows = document.querySelectorAll('#caseTable tbody tr');
+      for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('active', i === idx);
+    } else if (mode === 'solar') {
+      var st = solarStatus();
+      readoutEl.innerHTML =
+        '现象：<b>' + st + '</b><br>' +
+        '进度：<b>' + Math.round(eclipseProgress * 100) + '%</b><br>' +
+        '月球位于日地之间<br>' +
+        '<span style="color:var(--warn-ink);">注意：直接观测会灼伤眼睛</span>';
+      pill = '日食进度 <b>' + Math.round(eclipseProgress * 100) + '%</b>　·　<b>' + st + '</b>';
+      var rows2 = document.querySelectorAll('#caseTable tbody tr');
+      for (var j = 0; j < rows2.length; j++) rows2[j].classList.remove('active');
+    } else {
+      var st2 = lunarStatus();
+      readoutEl.innerHTML =
+        '现象：<b>' + st2 + '</b><br>' +
+        '进度：<b>' + Math.round(eclipseProgress * 100) + '%</b><br>' +
+        '月球进入地球本影<br>' +
+        '<span style="color:var(--ok);">月食可直接用肉眼观测</span>';
+      pill = '月食进度 <b>' + Math.round(eclipseProgress * 100) + '%</b>　·　<b>' + st2 + '</b>';
+      var rows3 = document.querySelectorAll('#caseTable tbody tr');
+      for (var j3 = 0; j3 < rows3.length; j3++) rows3[j3].classList.remove('active');
+    }
+    pillEl.innerHTML = pill;
+
+    /* 2D 预览 */
+    drawPreview();
+
+    /* 标签投影 */
+    mTop.set(mPos.x, mPos.y + 0.5, mPos.z);
+    var items = [
+      { el: lblSun, p: sunTop },
+      { el: lblMoon, p: mTop },
+      { el: lblEarth, p: earthTop }
+    ];
+    var placed = [];
+    for (var a = 0; a < items.length; a++) {
+      tmpNdc.copy(items[a].p).project(camera);
+      var el = items[a].el;
+      if (tmpNdc.z > 1 || tmpNdc.z < -1) { el.style.display = 'none'; continue; }
+      var lx = (tmpNdc.x * 0.5 + 0.5) * cssW;
+      var ly = (-tmpNdc.y * 0.5 + 0.5) * cssH;
+      if (lx < 18 || lx > cssW - 18 || ly < 14 || ly > cssH - 10) { el.style.display = 'none'; continue; }
+      var clash = false;
+      for (var k = 0; k < placed.length; k++) {
+        if (Math.abs(placed[k][0] - lx) < 54 && Math.abs(placed[k][1] - ly) < 16) { clash = true; break; }
+      }
+      if (clash) { el.style.display = 'none'; continue; }
+      placed.push([lx, ly]);
+      el.style.display = 'block';
+      el.style.left = lx.toFixed(1) + 'px';
+      el.style.top = ly.toFixed(1) + 'px';
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  resize();
+  updateInfoPanel();
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(function () { resize(); }).observe(canvas); } catch (e) {}
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------------------------------------------------------------------
+     探究 / 作业双模式
+     --------------------------------------------------------------------- */
+  if (window.IJLab) IJLab.init({
+    question: '月亮为什么会有圆缺变化？月相变化的周期是多长？',
+    guess: {
+      q: '先猜：月相变化的原因是什么？',
+      options: ['月球自己会发光，只是有时亮有时不亮', '月球绕地球公转，日地月相对位置改变，我们看到的被照亮部分不同', '地球的影子每天遮住月球一部分']
+    },
+    tip: '拖动月龄滑块，或切换「月相变化 / 日食演示 / 月食演示」观察三种现象，记录数据。',
+    record: {
+      cols: ['模式', '月龄 / 进度', '现象'],
+      get: function () {
+        if (mode === 'phase') return ['月相变化', age.toFixed(2) + ' 天', getPhaseName(age)];
+        if (mode === 'solar') return ['日食演示', Math.round(eclipseProgress * 100) + '%', solarStatus()];
+        return ['月食演示', Math.round(eclipseProgress * 100) + '%', lunarStatus()];
+      }
+    },
+    conclude: {
+      q: '月相变化与日食、月食的原因分别是？',
+      options: ['月相变化是月球绕地球公转、日地月相对位置改变造成的；日食是月球挡住太阳，月食是月球进入地球影子', '月相变化时月球自己时亮时暗，日食是月球进入地球影子', '三者都是地球影子遮住月球造成的'],
+      answer: 0,
+      hint: '对比三种模式里太阳、地球、月球三者的相对位置：谁在中间。',
+      law: '月球本身不发光，它反射太阳光；月球绕地球公转使日地月相对位置不断变化，地球上看月球被照亮部分的角度不同，产生月相变化，周期约 29.53 天（朔望月）。日食时月球位于太阳与地球之间挡住太阳；月食时月球进入地球的影子。'
+    }
+  });
+})();
+</script>
+<script>if (window.IJVersion) IJVersion.render({ page: 3 });</script>
+</body>
+</html>
