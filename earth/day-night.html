@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>地球自转与昼夜交替 · 初中科学动态实验室</title>
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage { position: relative; }
+  .stage canvas { touch-action: none; display: block; width: 100%; }
+  .gl-labels { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .gl-labels span { position: absolute; transform: translate(-50%, -150%); font-size: 11px; letter-spacing: 0.04em; color: rgba(232,236,244,.86); white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.85); }
+  .gl-labels span.hi { color: #FFB454; font-weight: 600; }
+  .gl-pill { position: absolute; left: 12px; bottom: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(11,15,26,.78); border: 1px solid rgba(200,210,230,.16); color: #E8ECF4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; letter-spacing: 0.02em; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; max-width: calc(100% - 24px); }
+  .gl-pill b { color: #FFB454; font-weight: 600; }
+  .gl-fallback { display: flex; align-items: center; justify-content: center; aspect-ratio: 16/10; background: #05070D; color: #8E99AD; font-size: 13px; text-align: center; padding: 16px; border-radius: 12px; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .info-panel h3 { margin: 0 0 8px; color: var(--ink); font-size: 16px; }
+  .info-panel p { margin: 0 0 8px; line-height: 1.8; font-size: 13px; text-indent: 2em; color: var(--ink-2); }
+  .info-panel p:last-child { margin-bottom: 0; }
+  .info-panel .highlight { color: var(--warn-ink); font-weight: bold; }
+  .nav-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 760px) { .gl-labels span { font-size: 10px; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html">← 返回主页</a>
+<h1>地球自转与昼夜交替</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>位置</th><th>时间</th><th>状态</th></tr></thead>
+    <tbody>
+      <tr><td>太阳直射点</td><td>12:00</td><td>正午</td></tr>
+      <tr><td>直射点东 90°</td><td>18:00</td><td>黄昏（昏线）</td></tr>
+      <tr><td>直射点对面</td><td>0:00 / 24:00</td><td>子夜</td></tr>
+      <tr><td>直射点西 90°</td><td>6:00</td><td>黎明（晨线）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>时间（北京地方时） = <span id="timeVal">12:00</span>
+    <input type="range" id="timeRange" min="0" max="23.9" value="12" step="0.1">
+  </label>
+
+  <label>自转速度 = <span id="speedVal">1.0</span> ×
+    <input type="range" id="speedRange" min="0.1" max="5" value="1" step="0.1">
+  </label>
+
+  <div class="row"><input type="checkbox" id="axisToggle" checked><label for="axisToggle" style="margin:0">显示地轴（倾斜 23.5°）</label></div>
+  <div class="row"><input type="checkbox" id="gridToggle" checked><label for="gridToggle" style="margin:0">显示经纬网</label></div>
+  <div class="row"><input type="checkbox" id="termToggle" checked><label for="termToggle" style="margin:0">显示晨昏线</label></div>
+
+  <button id="playBtn" type="button">暂停</button>
+  <button id="resetBtn" type="button" class="secondary">重置视角</button>
+
+  <div class="readout" id="readout"></div>
+  <div class="nav-hint">拖动旋转 · 滚轮 / 双指缩放 · 拖动滑块改地方时</div>
+</aside>
+
+<main id="main-content" class="lab-main">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" aria-label="地球三维自转与昼夜交替模型，可拖动旋转、缩放"></canvas>
+    <div class="gl-labels" id="labels"></div>
+    <div class="gl-pill" id="stagePill" aria-live="polite">北京地方时 12:00</div>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3>地球自转与昼夜交替原理</h3>
+    <div id="infoBody">
+      <p>地球是一个不发光且不透明的球体，因此在同一时间内，太阳只能照亮地球表面的一半。向着太阳的半球是<span class="highlight">昼半球</span>，背着太阳的半球是<span class="highlight">夜半球</span>。昼半球和夜半球的分界线（圈），叫做<span class="highlight">晨昏线（圈）</span>。</p>
+      <p>地球绕着地轴不停地旋转，这叫做<span class="highlight">地球自转</span>。地球自转的方向是自西向东，从北极上空看是逆时针方向，从南极上空看是顺时针方向。地球自转一周的时间约为 24 小时，也就是一天。</p>
+      <p>由于地球在不停地自转，使得地球表面产生昼夜交替现象。晨昏线由<span class="highlight">晨线</span>和<span class="highlight">昏线</span>组成。随着地球自西向东转动，由黑夜进入白昼的界线是晨线，由白昼进入黑夜的界线是昏线。晨线上正值日出，昏线上正值日落。</p>
+      <p>由于地球自转，不同经度的地方迎来了日出的时间不同，这就产生了<span class="highlight">地方时</span>的差异。东边的时间总比西边早。太阳直射点所在经线的地方时为正午 12:00，此时它的对面经线为子夜 0:00。</p>
+      <p>地球在自转的同时，地轴始终是倾斜的（倾角约 23.5°），北极总是指向北极星附近。由于地轴的倾斜，使得太阳直射点在南北回归线之间移动，从而产生了四季变化和极昼极夜现象，但在本实验中我们主要观察自转带来的昼夜交替。</p>
+    </div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/three.min.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+
+  var canvas = document.getElementById('cv');
+  var stage = canvas.parentNode;
+  var labelsEl = document.getElementById('labels');
+  var pillEl = document.getElementById('stagePill');
+  if (!canvas) return;
+
+  /* WebGL 支持检测：不支持就给降级提示 */
+  var probe = document.createElement('canvas');
+  var hasGL = false;
+  try { hasGL = !!(window.WebGLRenderingContext && (probe.getContext('webgl2') || probe.getContext('webgl'))); } catch (e) {}
+  if (!hasGL || !window.THREE) {
+    canvas.style.display = 'none';
+    labelsEl.style.display = 'none';
+    pillEl.style.display = 'none';
+    var fb = document.createElement('div');
+    fb.className = 'gl-fallback';
+    fb.textContent = '当前设备或浏览器不支持 WebGL，无法显示 3D 地球模型。';
+    stage.appendChild(fb);
+    return;
+  }
+
+  /* ---------------------------------------------------------------------
+     常量与状态
+     --------------------------------------------------------------------- */
+  var R = 2.2;                        // 地球半径（场景单位）
+  var TILT = 23.5 * Math.PI / 180;
+  var SUN_X = 8.8;
+  var REF_LON = 116;                  // 参考经线：北京 116°E
+  var REF_LAT = 40;
+  var TAU = Math.PI * 2;
+
+  var time = 12;                      // 北京地方时，0~24 小时
+  var playing = true;
+  var speed = 1;
+  var showAxis = true, showGrid = true, showTerm = true;
+
+  var timeValEl = document.getElementById('timeVal');
+  var timeRangeEl = document.getElementById('timeRange');
+  var speedValEl = document.getElementById('speedVal');
+  var readoutEl = document.getElementById('readout');
+  var playBtn = document.getElementById('playBtn');
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function formatTime(t) {
+    var tt = ((t % 24) + 24) % 24;
+    var h = Math.floor(tt);
+    var m = Math.floor((tt - h) * 60);
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+  function lonText(lon) {
+    var l = ((lon + 180) % 360 + 360) % 360 - 180;
+    if (Math.abs(l) < 0.05) return '0°（本初子午线）';
+    return (l > 0 ? '东经 ' : '西经 ') + Math.abs(l).toFixed(0) + '°';
+  }
+
+  /* 经纬度 → 地球本地坐标（与 SphereGeometry 的 UV 映射一致：lon 0° 朝向 +X） */
+  function geoVec(lon, lat) {
+    var phi = (lon + 180) * Math.PI / 180;
+    var th = lat * Math.PI / 180;
+    return new THREE.Vector3(-Math.cos(phi) * Math.cos(th), Math.sin(th), Math.sin(phi) * Math.cos(th));
+  }
+
+  /* 程序化地球纹理：海洋 + 大陆块 + 极冠 + 云带（不依赖外部位图） */
+  function makeEarthTexture() {
+    var w = 1024, h = 512;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var c = cv.getContext('2d');
+    var seed = 20261230;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+
+    var g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0a2440');
+    g.addColorStop(0.5, '#11507f');
+    g.addColorStop(1, '#0a2440');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (var b = 0; b < 26; b++) {
+      c.fillStyle = 'rgba(48,116,168,' + (0.05 + rnd() * 0.08) + ')';
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 40 + rnd() * 90, 10 + rnd() * 30, 0, 0, TAU); c.fill();
+    }
+
+    function P(lon, lat) { return [(lon + 180) / 360 * w, (90 - lat) / 180 * h]; }
+    function land(pts, color) {
+      c.beginPath();
+      for (var i = 0; i < pts.length; i++) {
+        var q = P(pts[i][0], pts[i][1]);
+        if (i === 0) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]);
+      }
+      c.closePath(); c.fillStyle = color; c.fill();
+    }
+    /* 大陆轮廓（粗略经纬度多边形，够辨认即可） */
+    land([[-168,65],[-140,70],[-120,72],[-95,74],[-80,70],[-62,60],[-52,48],[-66,44],[-75,35],[-82,25],[-92,20],[-105,20],[-115,28],[-125,38],[-135,48],[-150,56],[-168,60]], '#3e6b3b');
+    land([[-80,10],[-68,12],[-60,5],[-52,4],[-42,-10],[-38,-22],[-48,-32],[-58,-42],[-66,-52],[-72,-44],[-72,-30],[-78,-10],[-80,0]], '#3f743f');
+    land([[-16,35],[-5,36],[10,34],[30,32],[38,20],[44,10],[52,10],[50,-5],[42,-15],[38,-25],[30,-32],[20,-35],[14,-25],[10,-5],[8,5],[-8,10],[-16,20]], '#6b7a48');
+    land([[-10,43],[0,50],[10,55],[20,60],[30,68],[50,72],[75,75],[105,75],[140,72],[170,68],[178,60],[160,55],[145,45],[135,35],[122,25],[108,20],[100,10],[92,20],[80,25],[72,30],[60,28],[52,25],[45,38],[38,42],[28,38],[15,38],[5,42],[-5,40]], '#4d7245');
+    land([[112,-22],[122,-18],[132,-12],[142,-12],[150,-20],[153,-30],[147,-38],[138,-36],[128,-34],[115,-34],[112,-28]], '#8a7848');
+    land([[-50,60],[-42,68],[-30,75],[-20,82],[-35,84],[-55,80],[-58,70]], '#dfe9f2');
+
+    /* 沙漠与植被斑块 */
+    var deserts = [[15,20,55,13],[48,20,30,11],[132,-25,32,11],[-105,32,22,10],[-65,-25,18,9]];
+    for (var d = 0; d < deserts.length; d++) {
+      var q = P(deserts[d][0], deserts[d][1]);
+      c.fillStyle = 'rgba(190,164,104,0.55)';
+      c.beginPath(); c.ellipse(q[0], q[1], deserts[d][2], deserts[d][3], 0, 0, TAU); c.fill();
+    }
+    /* 极冠 */
+    c.fillStyle = '#eaf3fb'; c.fillRect(0, 0, w, h * 0.055);
+    c.fillStyle = 'rgba(234,243,251,0.92)'; c.fillRect(0, h * 0.935, w, h * 0.065);
+    /* 云带 */
+    for (var cl = 0; cl < 110; cl++) {
+      var cq = [rnd() * w, rnd() * h];
+      c.fillStyle = 'rgba(255,255,255,' + (0.05 + rnd() * 0.13) + ')';
+      c.beginPath(); c.ellipse(cq[0], cq[1], 14 + rnd() * 34, 4 + rnd() * 9, rnd() * 0.5 - 0.25, 0, TAU); c.fill();
+    }
+    var t = new THREE.CanvasTexture(cv);
+    t.anisotropy = 4;
+    return t;
+  }
+
+  /* ---------------------------------------------------------------------
+     渲染器与场景
+     --------------------------------------------------------------------- */
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x05070D, 1);
+
+  var scene = new THREE.Scene();
+  var FOV = 40;
+  var camera = new THREE.PerspectiveCamera(FOV, 1.6, 0.05, 4000);
+
+  scene.add(new THREE.AmbientLight(0x8fa3c7, 0.18));
+  var sunLight = new THREE.DirectionalLight(0xfff0d6, 2.05);
+  sunLight.position.set(SUN_X, 0, 0);
+  scene.add(sunLight);
+
+  /* 星空 */
+  (function () {
+    var n = 1400, pos = new Float32Array(n * 3), seed = 4321;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    for (var i = 0; i < n; i++) {
+      var u = rnd() * 2 - 1, th = rnd() * TAU, s2 = Math.sqrt(1 - u * u), r = 900;
+      pos[i * 3] = Math.cos(th) * s2 * r;
+      pos[i * 3 + 1] = u * r;
+      pos[i * 3 + 2] = Math.sin(th) * s2 * r;
+    }
+    var sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ea, size: 1.3, sizeAttenuation: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+    stars.name = 'stars';
+    scene.add(stars);
+  })();
+
+  /* 太阳：球体 + 加色光晕 */
+  var sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.95, 32, 24), new THREE.MeshBasicMaterial({ color: 0xffb454 }));
+  sunMesh.position.set(SUN_X, 0, 0);
+  scene.add(sunMesh);
+  var sunAnchor = new THREE.Object3D();
+  sunAnchor.position.set(SUN_X, 1.55, 0);
+  scene.add(sunAnchor);
+  var sunGlow = (function () {
+    var gc = document.createElement('canvas'); gc.width = gc.height = 128;
+    var g2 = gc.getContext('2d');
+    var grd = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,214,150,0.95)');
+    grd.addColorStop(0.25, 'rgba(255,160,70,0.5)');
+    grd.addColorStop(0.62, 'rgba(255,120,40,0.10)');
+    grd.addColorStop(1, 'rgba(255,120,40,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sp.scale.setScalar(6.4);
+    sp.position.copy(sunMesh.position);
+    scene.add(sp);
+    return sp;
+  })();
+
+  /* 地球：倾斜的父组 + 绕地轴自转的球体 */
+  var tiltGroup = new THREE.Group();
+  tiltGroup.rotation.x = TILT;         // 地轴向 +Z 倾斜 23.5°，与阳光（+X）垂直
+  scene.add(tiltGroup);
+
+  var earthMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(R, 64, 48),
+    new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.9, metalness: 0 })
+  );
+  tiltGroup.add(earthMesh);
+
+  /* 大气圈柔光 */
+  var atmo = new THREE.Mesh(
+    new THREE.SphereGeometry(R * 1.035, 48, 32),
+    new THREE.MeshBasicMaterial({ color: 0x4f9bff, transparent: true, opacity: 0.10, side: THREE.BackSide, depthWrite: false })
+  );
+  scene.add(atmo);
+
+  /* 经纬网（随地球自转） */
+  var gridGroup = new THREE.Group();
+  earthMesh.add(gridGroup);
+  (function () {
+    var matThin = new THREE.LineBasicMaterial({ color: 0x8fc7ff, transparent: true, opacity: 0.22 });
+    var matEq = new THREE.LineBasicMaterial({ color: 0x63d0ff, transparent: true, opacity: 0.6 });
+    function circleAtLat(lat, mat) {
+      var pts = [], rr = R * 1.003 * Math.cos(lat * Math.PI / 180), yy = R * 1.003 * Math.sin(lat * Math.PI / 180);
+      for (var i = 0; i <= 96; i++) {
+        var a = i / 96 * TAU;
+        pts.push(new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr));
+      }
+      var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
+      gridGroup.add(line);
+    }
+    [-60, -30, 30, 60].forEach(function (lat) { circleAtLat(lat, matThin); });
+    circleAtLat(0, matEq);
+    for (var lon = 0; lon < 360; lon += 30) {
+      var pts = [];
+      for (var i = 0; i <= 36; i++) pts.push(geoVec(lon, -90 + i * 5).multiplyScalar(R * 1.003));
+      for (var j = 36; j >= 0; j--) pts.push(geoVec(lon + 180, -90 + j * 5).multiplyScalar(R * 1.003));
+      gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), matThin));
+    }
+  })();
+
+  /* 地轴（不随自转，只在倾斜组里） */
+  var axisLine = (function () {
+    var pts = [new THREE.Vector3(0, -R * 1.55, 0), new THREE.Vector3(0, R * 1.55, 0)];
+    var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffb454, transparent: true, opacity: 0.75 }));
+    tiltGroup.add(line);
+    return line;
+  })();
+
+  /* 晨昏线：垂直于阳光方向的大圆（X=0 平面） */
+  var termLine = (function () {
+    var pts = [];
+    for (var i = 0; i <= 120; i++) {
+      var a = i / 120 * TAU;
+      pts.push(new THREE.Vector3(0, Math.cos(a) * R * 1.004, Math.sin(a) * R * 1.004));
+    }
+    var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.52 }));
+    scene.add(line);
+    return line;
+  })();
+
+  /* 太阳直射点标记（始终在朝向太阳的 +X 表面） */
+  var subMarker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd24a }));
+  subMarker.position.set(R + 0.02, 0, 0);
+  scene.add(subMarker);
+  var subHalo = (function () {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    var g = cv.getContext('2d');
+    var grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,220,130,0.9)');
+    grd.addColorStop(0.4, 'rgba(255,190,80,0.35)');
+    grd.addColorStop(1, 'rgba(255,190,80,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sp.scale.setScalar(0.55);
+    sp.position.copy(subMarker.position);
+    scene.add(sp);
+    return sp;
+  })();
+
+  /* 参考城市标记（北京），挂在地球网格上随自转 */
+  var cityMarker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff7a2f }));
+  cityMarker.position.copy(geoVec(REF_LON, REF_LAT).multiplyScalar(R * 1.012));
+  earthMesh.add(cityMarker);
+
+  /* 北极 / 南极标签锚点 */
+  var anchorN = new THREE.Object3D();
+  anchorN.position.set(0, R * 1.62, 0);
+  tiltGroup.add(anchorN);
+
+  /* ---------------------------------------------------------------------
+     标签
+     --------------------------------------------------------------------- */
+  function mkLabel(text, hi) {
+    var s = document.createElement('span');
+    s.textContent = text;
+    if (hi) s.className = 'hi';
+    s.style.display = 'none';
+    labelsEl.appendChild(s);
+    return s;
+  }
+  var lblSun = mkLabel('太阳', true);
+  var lblEarth = mkLabel('地球');
+  var lblSub = mkLabel('直射点', true);
+  var lblCity = mkLabel('北京 116°E');
+  var lblN = mkLabel('N 北极');
+  var anchors = [
+    { el: lblSun, obj: sunAnchor, off: 0 },
+    { el: lblSub, obj: subMarker, off: 0 },
+    { el: lblCity, obj: cityMarker, off: 0 },
+    { el: lblEarth, obj: null, off: 0 },
+    { el: lblN, obj: anchorN, off: 0 }
+  ];
+  var earthTop = new THREE.Vector3(0, R * 0.98, 0);
+
+  /* ---------------------------------------------------------------------
+     相机与交互
+     --------------------------------------------------------------------- */
+  var cssW = 0, cssH = 0;
+  var HOME = { az: 1.25, el: 0.32, dist: 15.5, tgt: new THREE.Vector3(2.2, 0, 0) };
+  var view = { az: HOME.az, el: HOME.el, dist: HOME.dist, tgt: HOME.tgt.clone() };
+
+  function resize() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    cssW = w; cssH = h;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  var ptrs = {}, dragging = false, moved = 0, lastX = 0, lastY = 0, downX = 0, downY = 0, pinchD0 = 0, pinchStart = 15.5;
+
+  function pairDist() {
+    var ids = Object.keys(ptrs);
+    if (ids.length < 2) return 0;
+    var a = ptrs[ids[0]], b = ptrs[ids[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(ptrs);
+    if (ids.length === 1) {
+      dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+      downX = e.clientX; downY = e.clientY;
+    } else if (ids.length === 2) {
+      pinchD0 = pairDist(); pinchStart = view.dist;
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!(e.pointerId in ptrs)) return;
+    ptrs[e.pointerId].x = e.clientX; ptrs[e.pointerId].y = e.clientY;
+    if (Object.keys(ptrs).length >= 2) {
+      var d = pairDist();
+      if (pinchD0 > 0 && d > 0) view.dist = clamp(pinchStart * pinchD0 / d, 6, 48);
+      moved = 99;
+      return;
+    }
+    if (!dragging) return;
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    view.az -= dx * 0.005;
+    view.el = clamp(view.el + dy * 0.004, -1.3, 1.3);
+  });
+  function endPointer(e) {
+    if (!(e.pointerId in ptrs)) return;
+    delete ptrs[e.pointerId];
+    var left = Object.keys(ptrs).length;
+    if (left === 0) {
+      dragging = false;
+    } else if (left === 1) {
+      pinchD0 = 0;
+      var rest = ptrs[Object.keys(ptrs)[0]];
+      lastX = rest.x; lastY = rest.y;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    view.dist = clamp(view.dist * Math.exp(e.deltaY * 0.0012), 6, 48);
+  }, { passive: false });
+
+  function resetView() {
+    view.az = HOME.az; view.el = HOME.el; view.dist = HOME.dist;
+    view.tgt.copy(HOME.tgt);
+  }
+
+  /* ---------------------------------------------------------------------
+     控件
+     --------------------------------------------------------------------- */
+  timeRangeEl.addEventListener('input', function (e) {
+    time = parseFloat(e.target.value);
+    timeValEl.textContent = formatTime(time);
+    playing = false;
+    playBtn.textContent = '继续';
+  });
+  document.getElementById('speedRange').addEventListener('input', function (e) {
+    speed = parseFloat(e.target.value);
+    speedValEl.textContent = speed.toFixed(1);
+  });
+  document.getElementById('axisToggle').addEventListener('change', function (e) { showAxis = e.target.checked; });
+  document.getElementById('gridToggle').addEventListener('change', function (e) { showGrid = e.target.checked; });
+  document.getElementById('termToggle').addEventListener('change', function (e) { showTerm = e.target.checked; });
+
+  playBtn.addEventListener('click', function () {
+    playing = !playing;
+    playBtn.textContent = playing ? '暂停' : '继续';
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    time = 12; playing = true; speed = 1;
+    timeRangeEl.value = 12;
+    timeValEl.textContent = '12:00';
+    document.getElementById('speedRange').value = 1;
+    speedValEl.textContent = '1.0';
+    playBtn.textContent = '暂停';
+    resetView();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') resetView();
+  });
+
+  /* ---------------------------------------------------------------------
+     每帧更新
+     --------------------------------------------------------------------- */
+  var last = 0, fovRad = FOV * Math.PI / 180;
+  var tmpV = new THREE.Vector3();
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    var dt = Math.min((now - last) / 1000, 0.08);
+    last = now;
+    if (!(dt > 0)) dt = 0;
+
+    if (playing) {
+      time += dt * speed * 1.5;
+      if (time >= 24) time -= 24;
+      timeRangeEl.value = Math.min(time, 23.9).toFixed(1);
+      timeValEl.textContent = formatTime(time);
+    }
+
+    /* 地球自转：太阳直射点的地理经度随地方时变化 */
+    var subLon = REF_LON - (time - 12) * 15;
+    earthMesh.rotation.y = -subLon * Math.PI / 180;
+
+    /* 显隐开关 */
+    axisLine.visible = showAxis;
+    gridGroup.visible = showGrid;
+    termLine.visible = showTerm;
+
+    /* 相机 */
+    var cp = Math.cos(view.el), sp = Math.sin(view.el);
+    camera.position.set(
+      view.tgt.x + view.dist * cp * Math.cos(view.az),
+      view.tgt.y + view.dist * sp,
+      view.tgt.z + view.dist * cp * Math.sin(view.az)
+    );
+    camera.lookAt(view.tgt);
+
+    /* 北京昼夜与读数 */
+    var diff = ((REF_LON - subLon + 180) % 360 + 360) % 360 - 180;
+    var isDay = Math.abs(diff) < 90;
+    var localTime = ((12 + diff / 15) % 24 + 24) % 24;
+    readoutEl.innerHTML =
+      '北京地方时：<b>' + formatTime(localTime) + '</b><br>' +
+      '太阳直射点：<b>' + lonText(subLon) + '</b><br>' +
+      '北京状态：<b>' + (isDay ? '白天（昼半球）' : '黑夜（夜半球）') + '</b><br>' +
+      '自转速度：<b>' + speed.toFixed(1) + '</b> ×';
+    pillEl.innerHTML = '北京地方时 <b>' + formatTime(localTime) + '</b>　·　直射点 <b>' + lonText(subLon) + '</b>　·　北京 <b>' + (isDay ? '白天' : '黑夜') + '</b>';
+
+    /* 表格高亮 */
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('active');
+    var tt = ((time % 24) + 24) % 24;
+    if (Math.abs(tt - 12) < 1) { if (rows[0]) rows[0].classList.add('active'); }
+    else if (Math.abs(tt - 18) < 1) { if (rows[1]) rows[1].classList.add('active'); }
+    else if (tt < 1 || tt > 23) { if (rows[2]) rows[2].classList.add('active'); }
+    else if (Math.abs(tt - 6) < 1) { if (rows[3]) rows[3].classList.add('active'); }
+
+    /* 标签投影 */
+    var placed = [];
+    for (var a = 0; a < anchors.length; a++) {
+      var it = anchors[a];
+      var pos;
+      if (it.el === lblEarth) pos = earthTop;
+      else if (it.obj === cityMarker) pos = cityMarker.getWorldPosition(tmpV);
+      else if (it.obj === anchorN) pos = anchorN.getWorldPosition(tmpV);
+      else pos = it.obj.position;
+      tmpV.copy(pos);
+      var p = tmpV.project(camera);
+      if (p.z > 1 || p.z < -1) { it.el.style.display = 'none'; continue; }
+      var lx = (p.x * 0.5 + 0.5) * cssW;
+      var ly = (-p.y * 0.5 + 0.5) * cssH;
+      if (lx < 16 || lx > cssW - 16 || ly < 12 || ly > cssH - 8) { it.el.style.display = 'none'; continue; }
+      var clash = false;
+      for (var k = 0; k < placed.length; k++) {
+        if (Math.abs(placed[k][0] - lx) < 56 && Math.abs(placed[k][1] - ly) < 16) { clash = true; break; }
+      }
+      if (clash) { it.el.style.display = 'none'; continue; }
+      placed.push([lx, ly]);
+      it.el.style.display = 'block';
+      it.el.style.left = lx.toFixed(1) + 'px';
+      it.el.style.top = ly.toFixed(1) + 'px';
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(function () { resize(); }).observe(canvas); } catch (e) {}
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------------------------------------------------------------------
+     探究 / 作业双模式
+     --------------------------------------------------------------------- */
+  if (window.IJLab) IJLab.init({
+    question: '地球不停自转，同一时刻地球上所有地方都是白天吗？',
+    guess: {
+      q: '先猜：地球自转一周大约需要多长时间？',
+      options: ['24 小时', '12 小时', '30 天']
+    },
+    tip: '拖动时间滑块或点播放，观察直射点经线、晨昏线和北京昼夜状态的变化，记录几组数据。',
+    record: {
+      cols: ['北京地方时', '北京状态', '直射点经度'],
+      get: function () {
+        var subLon = REF_LON - (time - 12) * 15;
+        var diff = ((REF_LON - subLon + 180) % 360 + 360) % 360 - 180;
+        var lt = ((12 + diff / 15) % 24 + 24) % 24;
+        return [formatTime(lt), Math.abs(diff) < 90 ? '白天' : '黑夜', lonText(subLon)];
+      }
+    },
+    conclude: {
+      q: '昼夜交替是怎么产生的？',
+      options: ['地球绕太阳公转，周期一年', '地球自西向东自转，周期约 24 小时，任一时刻太阳只能照亮地球的一半', '太阳每天绕地球转一圈'],
+      answer: 1,
+      hint: '拖动时间时，看直射点经线如何移动、晨昏线两侧如何变化。',
+      law: '地球自西向东自转，周期约 24 小时；任一时刻太阳只能照亮地球的一半，被照亮的是昼半球，背光的是夜半球，因此产生昼夜交替，周期为 24 小时。'
+    }
+  });
+})();
+</script>
+<script>if (window.IJVersion) IJVersion.render({ page: 3 });</script>
+</body>
+</html>
