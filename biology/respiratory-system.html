@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>人体呼吸系统 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+    flex-shrink: 0;
+  }
+  .info-panel.show { display: block; }
+  .info-panel h3 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-panel h3 .close-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: normal;
+    padding: 0 6px;
+    line-height: 1;
+  }
+  .info-panel h3 .close-x:hover { color: var(--danger); }
+  .info-panel p {
+    margin: 0;
+    line-height: 1.8;
+    font-size: 13px;
+    text-indent: 2em;
+    color: var(--ink-2);
+  }
+  .info-panel .meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    text-indent: 0;
+    line-height: 1.6;
+  }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>人体呼吸系统</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>呼吸状态</th><th>膈肌与肋间肌</th><th>胸廓容积与气压</th></tr></thead>
+    <tbody>
+      <tr data-id="inhale"><td>吸气</td><td>收缩</td><td>增大，气压减小</td></tr>
+      <tr data-id="exhale"><td>呼气</td><td>舒张</td><td>减小，气压增大</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>呼吸频率 = <span id="bpmVal">15</span> 次/分
+    <input type="range" id="bpmRange" min="5" max="40" value="15" step="1">
+  </label>
+
+  <div class="row"><input type="checkbox" id="labelToggle" checked><label for="labelToggle" style="margin:0">显示器官名称</label></div>
+  <div class="row"><input type="checkbox" id="gasToggle" checked><label for="gasToggle" style="margin:0">显示气体交换</label></div>
+
+  <button id="playBtn">暂停</button>
+  <button id="resetBtn" class="secondary">重置视角</button>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+  <div class="nav-hint">点击画布器官查看详细说明</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="人体呼吸系统示意：气管、肺与膈肌的运动，显示吸气与呼气时胸廓的变化" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">吸气时肋间肌与膈肌收缩、胸廓容积增大、肺内气压变小；呼气时相反。</p>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3><span id="infoTitle"></span><span class="close-x" id="infoClose">×</span></h3>
+    <p id="infoBody"></p>
+    <div class="meta" id="infoMeta"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var INFO = {
+    trachea: {
+      title: '气管与支气管',
+      meta: '呼吸道的一部分',
+      desc: '气管是连接喉与肺的管道，向下分为左右支气管。气管和支气管的内表面覆盖着纤毛，纤毛不停地向喉部摆动，把吸入的灰尘、细菌等和黏液一起送到喉部，通过咳嗽排出体外。它们不仅是气体的通道，还能温暖、湿润和清洁吸入的空气。'
+    },
+    lung: {
+      title: '肺',
+      meta: '呼吸系统的主要器官',
+      desc: '肺位于胸腔内，左右各一个。左肺两叶，右肺三叶。肺是气体交换的主要场所。肺由大量的肺泡组成，肺泡是进行气体交换的基本单位。吸气时，肺随胸廓的扩大而扩张；呼气时，肺随胸廓的缩小而回缩。'
+    },
+    diaphragm: {
+      title: '膈肌',
+      meta: '主要的呼吸肌',
+      desc: '膈肌位于胸腔与腹腔之间，是一块圆顶状的肌肉。在吸气时，膈肌收缩，膈顶下降，胸廓的上下径增大，使胸腔容积变大，肺随之扩张；在呼气时，膈肌舒张，膈顶回升，胸廓容积缩小，肺随之回缩。'
+    },
+    alveoli: {
+      title: '肺泡与气体交换',
+      meta: '肺泡处的气体交换',
+      desc: '肺泡外面包绕着丰富的毛细血管，肺泡壁和毛细血管壁都只由一层扁平的上皮细胞构成，有利于气体交换。吸气时，空气中的氧气透过肺泡壁和毛细血管壁进入血液；同时，血液中的二氧化碳也透过毛细血管壁和肺泡壁进入肺泡，随后随着呼气排出体外。'
+    }
+  };
+
+  var bpm = 15;
+  var playing = true;
+  var tAcc = 0;          /* 累计相位（0~1 一个呼吸周期） */
+  var b = 0;             /* 0 = 呼气末，1 = 吸气末 */
+  var phase = 0;         /* 用于粒子流动的连续量 */
+
+  var showLabel = true, showGas = true;
+  var activeSelection = null;
+
+  var panel = document.getElementById('infoPanel');
+  var infoTitle = document.getElementById('infoTitle');
+  var infoBody = document.getElementById('infoBody');
+  var infoMeta = document.getElementById('infoMeta');
+  var readout = document.getElementById('readout');
+
+  /* ---------- 骨架几何 ---------- */
+  var CX = 440;
+  var LEFT_LUNG = [[336, 148], [274, 198], [238, 270], [232, 356], [266, 418], [310, 428], [336, 396], [372, 430], [402, 402], [410, 330], [402, 240], [372, 176]];
+  var RIGHT_LUNG = mirrorX(LEFT_LUNG);
+
+  function mirrorX(pts) {
+    var out = [];
+    for (var i = 0; i < pts.length; i++) out.push([880 - pts[i][0], pts[i][1]]);
+    return out;
+  }
+
+  /* ---------- 粒子（气体） ---------- */
+  var gas = [];
+  function spawnGas() {
+    gas.length = 0;
+    for (var i = 0; i < 46; i++) {
+      gas.push({
+        u: Math.random(),
+        lane: (Math.random() - 0.5) * 2,
+        side: Math.random() < 0.5 ? -1 : 1,
+        speed: 0.1 + Math.random() * 0.08,
+        size: 2.2 + Math.random() * 1.8
+      });
+    }
+  }
+  spawnGas();
+
+  /* 沿气道路径取点：u=0 在喉部，u=1 在肺泡 */
+  function gasPoint(u, lane, side) {
+    var x, y;
+    if (u < 0.42) {
+      var k = u / 0.42;
+      x = CX + lane * 9;
+      y = 40 + k * 106;
+    } else if (u < 0.62) {
+      var k2 = (u - 0.42) / 0.2;
+      var ex = CX + side * 52 * k2, ey = 146 + 52 * k2;
+      x = ex + lane * 7; y = ey;
+    } else {
+      var k3 = (u - 0.62) / 0.38;
+      x = CX + side * (52 + 78 * k3) + lane * 12 * (1 + k3);
+      y = 198 + 96 * k3;
+    }
+    return [x, y];
+  }
+
+  /* ---------- 命中检测 ---------- */
+  function inPoly(x, y, pts) {
+    var inside = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function hitTest(x, y) {
+    if (Math.hypot(x - 778, y - 112) <= 64) return 'alveoli';
+    if (y > 330 && y < 470 && Math.abs(x - CX) < 235) {
+      /* 膈肌带 */
+      var dy = diaphragmY(x);
+      if (Math.abs(y - dy) < 16) return 'diaphragm';
+    }
+    if (inPoly(x, y, LEFT_LUNG) || inPoly(x, y, RIGHT_LUNG)) return 'lung';
+    if (Math.abs(x - CX) < 22 && y > 40 && y < 150) return 'trachea';
+    if (y > 146 && y < 205 && Math.abs(x - CX) < 12 + (y - 146) * 0.9) return 'trachea';
+    return null;
+  }
+
+  function diaphragmY(x) {
+    /* 吸气时下降（数值增大），呼气时隆起（数值减小） */
+    var base = 408 + 42 * b;
+    var dome = 34 - 16 * b;
+    var dx = (x - CX) / 235;
+    return base - dome * Math.cos(dx * Math.PI / 2) * (1 - 0.2 * dx * dx);
+  }
+
+  /* ---------- 绘制 ---------- */
+  function lungPath(p, pts) { p.path(pts, true, null, null, 0, true); }
+
+  function drawRibs(p) {
+    var i;
+    /* 胸廓（肋骨）：在肺后面，吸气时随胸廓扩大而外展 */
+    var spread = 1 + 0.05 * b;
+    for (i = 0; i < 5; i++) {
+      var y0 = 186 + i * 52;
+      p.save();
+      p.ctx.translate(CX, y0);
+      p.ctx.scale(spread, 1);
+      for (var side = -1; side <= 1; side += 2) {
+        p.path([[side * 26, 12], [side * 112, -12], [side * 196, 16], [side * 232, 56]], false, null, 'rgba(203,213,225,0.95)', 8, true);
+        p.path([[side * 26, 12], [side * 112, -12], [side * 196, 16], [side * 232, 56]], false, null, 'rgba(248,250,252,0.9)', 4.5, true);
+      }
+      p.restore();
+    }
+  }
+
+  function drawLungs(p) {
+    var i;
+    /* 左右肺 */
+    var inflate = 1 + 0.028 * b;
+    for (i = 0; i < 2; i++) {
+      var pts = i ? RIGHT_LUNG : LEFT_LUNG;
+      p.save();
+      p.ctx.translate(CX, 300);
+      p.ctx.scale(inflate, 1 + 0.02 * b);
+      p.ctx.translate(-CX, -300);
+      p.shadow('rgba(180,90,110,0.18)', 14, 4);
+      lungPath(p, pts);
+      p.ctx.fillStyle = p.rad(i ? 566 : 314, 250, 20, 240,
+        [[0, '#ffeef0'], [0.55, '#f9d9de'], [1, '#efb9c3']]);
+      p.ctx.fill();
+      p.noShadow();
+      lungPath(p, pts);
+      p.ctx.strokeStyle = '#c47d8b'; p.ctx.lineWidth = 2.4; p.ctx.stroke();
+      /* 肺内高光 */
+      p.save();
+      lungPath(p, pts); p.ctx.clip();
+      p.ctx.globalAlpha = 0.55;
+      p.ell(i ? 600 : 270, 240, 34, 74, 'rgba(255,255,255,0.75)', null, 0, i ? 0.25 : -0.25);
+      p.ctx.globalAlpha = 1;
+      /* 肺叶裂 */
+      p.ctx.beginPath();
+      if (i) { p.ctx.moveTo(488, 236); p.ctx.bezierCurveTo(540, 268, 590, 300, 636, 316); }
+      else { p.ctx.moveTo(392, 236); p.ctx.bezierCurveTo(340, 268, 290, 300, 244, 316); }
+      p.ctx.strokeStyle = 'rgba(196,125,139,0.55)'; p.ctx.lineWidth = 1.8; p.ctx.setLineDash([7, 6]); p.ctx.stroke(); p.ctx.setLineDash([]);
+      p.restore();
+      p.restore();
+    }
+
+    /* 气管与支气管 */
+    p.rr(CX - 19, 34, 38, 118, 16, p.lin(CX - 19, 0, CX + 19, 0, [[0, '#f6dfe3'], [0.45, '#fdf1f3'], [1, '#e7c2c9']]), '#c08b96', 2);
+    for (i = 0; i < 6; i++) {
+      var ry = 46 + i * 17;
+      p.rr(CX - 17, ry, 34, 9, 4.5, 'rgba(255,255,255,0.75)', 'rgba(192,139,150,0.65)', 1.1);
+    }
+    /* 分叉 */
+    p.path([[CX - 6, 148], [CX - 22, 168], [CX - 50, 196]], false, null, '#c08b96', 20, true);
+    p.path([[CX + 6, 148], [CX + 22, 168], [CX + 50, 196]], false, null, '#c08b96', 20, true);
+    p.path([[CX - 6, 148], [CX - 22, 168], [CX - 50, 196]], false, null, '#f7e2e6', 16, true);
+    p.path([[CX + 6, 148], [CX + 22, 168], [CX + 50, 196]], false, null, '#f7e2e6', 16, true);
+    /* 支气管树 */
+    var br = [
+      [[CX - 50, 196], [CX - 80, 236], [CX - 108, 268]],
+      [[CX - 80, 236], [CX - 96, 300], [CX - 108, 340]],
+      [[CX - 100, 330], [CX - 150, 372], [CX - 166, 392]],
+      [[CX + 50, 196], [CX + 80, 236], [CX + 108, 268]],
+      [[CX + 80, 236], [CX + 96, 300], [CX + 108, 340]],
+      [[CX + 100, 330], [CX + 150, 372], [CX + 166, 392]]
+    ];
+    for (i = 0; i < br.length; i++) {
+      p.path(br[i], false, null, 'rgba(196,125,139,0.85)', i < 3 ? 7 : 5, true);
+    }
+  }
+
+  function drawDiaphragm(p) {
+    var pts = [], i;
+    for (i = 0; i <= 24; i++) {
+      var x = 176 + i * 22;
+      pts.push([x, diaphragmY(x)]);
+    }
+    /* 肌肉带 */
+    p.path(pts, false, null, 'rgba(190,84,96,0.95)', 17, true);
+    p.path(pts, false, null, p.lin(200, 380, 680, 460, [[0, '#f0a3ac'], [0.5, '#d9808c'], [1, '#c96a78']]), 12, true);
+    /* 肌纤维纹 */
+    p.save();
+    p.ctx.globalAlpha = 0.35;
+    for (i = 2; i < pts.length - 1; i++) {
+      var q = pts[i];
+      p.line(q[0], q[1] - 4, q[0] + 3, q[1] + 4, '#8d3d49', 1.2);
+    }
+    p.ctx.globalAlpha = 1;
+    p.restore();
+  }
+
+  function drawAlveoli(p) {
+    p.save();
+    p.circ(778, 112, 64, '#ffffff', '#c48b96', 2.2);
+    p.circ(778, 112, 61, 'rgba(253,240,242,0.9)');
+    p.save();
+    p.clipCircle(778, 112, 60);
+    /* 毛细血管网 */
+    p.path([[712, 140], [740, 122], [790, 132], [836, 112]], false, null, 'rgba(214,88,102,0.55)', 4, true);
+    p.path([[716, 96], [752, 84], [796, 92], [840, 78]], false, null, 'rgba(76,132,200,0.5)', 4, true);
+    /* 肺泡囊 */
+    var sacs = [[758, 108, 15], [782, 94, 14], [806, 108, 13], [774, 130, 15], [798, 132, 12], [754, 126, 11], [788, 74, 10]];
+    var g = 0.86 + 0.24 * b;
+    for (var i = 0; i < sacs.length; i++) {
+      var s = sacs[i], r = s[2] * g;
+      p.circ(s[0], s[1], r, p.rad(s[0] - r * 0.3, s[1] - r * 0.35, 1, r * 1.2, [[0, '#ffffff'], [0.6, '#fde3e7'], [1, '#f0c2cb']]), '#c47d8b', 1.4);
+    }
+    /* 肺泡内的气体分子 */
+    if (showGas) {
+      var nm = Math.round(6 + 8 * b);
+      for (i = 0; i < nm; i++) {
+        var a = i * 2.1 + phase * 0.6;
+        var rr = 6 + (i % 4) * 5;
+        p.dot(778 + Math.cos(a) * rr * 2.4 % 38, 110 + Math.sin(a * 1.3) * rr * 0.7, 1.9, i % 3 ? 'rgba(96,160,220,0.95)' : 'rgba(230,120,130,0.9)');
+      }
+    }
+    /* 交换方向：O₂ 入血（蓝）、CO₂ 出肺（灰红） */
+    p.arrow(800, 150, 824, 168, 'rgba(72,148,214,0.9)', 2, 6);
+    p.arrow(736, 148, 714, 132, 'rgba(196,110,120,0.9)', 2, 6);
+    p.restore();
+    p.restore();
+  }
+
+  function drawGas(p) {
+    if (!showGas) return;
+    for (var i = 0; i < gas.length; i++) {
+      var g = gas[i];
+      /* 吸气时向肺内（u 增大），呼气时向外 */
+      var dir = (b > 0.5 ? 1 : -1) * (0.4 + 0.9 * Math.abs(b - 0.5) * 1.4);
+      var u = g.u + phase * g.speed * dir;
+      u = ((u % 1) + 1) % 1;
+      var pt = gasPoint(u, g.lane, g.side);
+      var alpha = 0.55 + 0.35 * Math.sin(u * Math.PI);
+      var fresh = b > 0.5;
+      p.save();
+      p.ctx.globalAlpha = alpha * (u > 0.96 ? (1 - u) / 0.04 : 1);
+      p.circ(pt[0], pt[1], g.size, fresh ? 'rgba(72,148,214,0.85)' : 'rgba(120,140,160,0.7)');
+      p.circ(pt[0] - g.size * 0.3, pt[1] - g.size * 0.3, g.size * 0.4, 'rgba(255,255,255,0.75)');
+      p.restore();
+    }
+  }
+
+  function render(p) {
+    /* 背景淡胸廓轮廓 */
+    p.ell(440, 300, 268, 230, 'rgba(226,240,250,0.55)');
+    p.ell(440, 300, 268, 230, null, 'rgba(180,205,225,0.55)', 1.4, 0, [8, 8]);
+
+    drawRibs(p);
+    drawDiaphragm(p);
+    drawLungs(p);
+    drawAlveoli(p);
+    drawGas(p);
+
+    /* 状态标牌 */
+    var inhale = b > 0.5;
+    var tagColor = inhale ? '#b3404f' : '#2f6f9e';
+    p.rr(34, 26, 194, 44, 12, inhale ? 'rgba(255,236,239,0.95)' : 'rgba(232,243,252,0.95)', inhale ? 'rgba(214,120,134,0.8)' : 'rgba(110,160,200,0.8)', 1.4);
+    p.text(inhale ? '吸气 · 膈肌收缩' : '呼气 · 膈肌舒张', 46, 48, { size: 16, weight: 700, color: tagColor });
+    p.text(inhale ? '胸廓容积增大，肺内气压减小' : '胸廓容积减小，肺内气压增大', 46, 88, { size: 12.5, weight: 500, color: '#5b7085' });
+
+    /* 气体交换提示 */
+    if (showGas) {
+    }
+
+    /* 器官名称 */
+    if (showLabel) {
+      var on = function (id) { return activeSelection === id; };
+      p.callout('气管', CX - 18, 96, 300, 84, { side: 'l', color: on('trachea') ? '#1d4ed8' : '#41546b', size: 13, weight: on('trachea') ? 700 : 600 });
+      p.callout('肺', 300, 250, 150, 246, { side: 'l', color: on('lung') ? '#1d4ed8' : '#41546b', size: 13, weight: on('lung') ? 700 : 600 });
+      p.callout('膈肌', 662, diaphragmY(662) + 2, 760, 500, { side: 'r', color: on('diaphragm') ? '#1d4ed8' : '#41546b', size: 13, weight: on('diaphragm') ? 700 : 600 });
+      p.callout('肺泡', 764, 168, 742, 214, { side: 'l', color: on('alveoli') ? '#1d4ed8' : '#41546b', size: 13, weight: on('alveoli') ? 700 : 600 });
+      p.line(660, 205, 722, 150, 'rgba(150,170,190,0.7)', 1.2, [5, 5]);
+    }
+    if (activeSelection) {
+      var hit = activeSelection === 'alveoli' ? [778, 112, 64] : null;
+      if (hit) { p.circ(hit[0], hit[1], hit[2] + 3, null, '#2563eb', 2.6); }
+    }
+  }
+
+  var view = IJBio.scene(document.getElementById('cv'), {
+    zoomable: true,
+    onPick: function (x, y) { selectOrgan(hitTest(x, y)); },
+    render: render,
+    update: function (dt) {
+      var period = 60 / bpm * 2;      /* 一次吸呼周期（秒） */
+      if (playing) {
+        phase += dt * 1.6;
+        tAcc += dt / period;
+        tAcc %= 1;
+        /* 0~0.5 吸气，0.5~1 呼气，用余弦过渡 */
+        var s = tAcc < 0.5 ? tAcc / 0.5 : (1 - tAcc) / 0.5;
+        b += (s - b) * Math.min(1, dt * 9);
+      }
+    }
+  });
+
+  function selectOrgan(id) {
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('active');
+    if (!id || !INFO[id]) {
+      activeSelection = null;
+      panel.classList.remove('show');
+      return;
+    }
+    activeSelection = id;
+    infoTitle.textContent = INFO[id].title;
+    infoBody.textContent = INFO[id].desc;
+    infoMeta.textContent = INFO[id].meta;
+    panel.classList.add('show');
+  }
+
+  function updateReadout() {
+    var inhale = b > 0.5;
+    readout.innerHTML = '膈肌与肋间肌：<b>' + (inhale ? '收缩' : '舒张') + '</b><br>胸廓容积：<b>' + (inhale ? '增大' : '减小') +
+      '</b><br>' + (inhale ? '肺内气压 < 外界大气压，气体入肺' : '肺内气压 > 外界大气压，气体出肺');
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('active', rows[i].getAttribute('data-id') === (inhale ? 'inhale' : 'exhale'));
+    }
+  }
+
+  /* 每帧更新读数文字（节流到状态变化时） */
+  var lastInhale = null;
+  (function loopReadout() {
+    var inhale = b > 0.5;
+    if (inhale !== lastInhale) {
+      lastInhale = inhale;
+      updateReadout();
+    }
+    requestAnimationFrame(loopReadout);
+  })();
+
+  /* ---------- 控件 ---------- */
+  document.getElementById('bpmRange').addEventListener('input', function (e) {
+    bpm = parseInt(e.target.value, 10);
+    document.getElementById('bpmVal').textContent = bpm;
+  });
+  document.getElementById('labelToggle').addEventListener('change', function (e) { showLabel = e.target.checked; });
+  document.getElementById('gasToggle').addEventListener('change', function (e) { showGas = e.target.checked; });
+  document.getElementById('playBtn').addEventListener('click', function () {
+    playing = !playing;
+    this.textContent = playing ? '暂停' : '播放';
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    view.resetView();
+    bpm = 15; document.getElementById('bpmRange').value = 15; document.getElementById('bpmVal').textContent = 15;
+    selectOrgan(null);
+  });
+  document.getElementById('infoClose').addEventListener('click', function () { selectOrgan(null); });
+
+  view.start();
+  updateReadout();
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '吸气与呼气时，膈肌、胸廓容积和肺内气压各有什么变化？',
+    guess: {
+      q: '先猜：吸气时肺内气压比外界大气压高还是低？为什么？',
+      options: [
+        '吸气时膈肌收缩、胸廓容积增大，肺内气压低于外界大气压，空气被压入肺',
+        '吸气时膈肌舒张，肺内气压高于外界大气压',
+        '吸气是靠肺自己把空气吸进来的，与压强无关'
+      ]
+    },
+    tip: '调节呼吸频率，观察膈肌与胸廓的运动，记录每次吸气 / 呼气时胸廓容积与气压的变化。',
+    record: {
+      cols: ['呼吸频率/(次/分)', '状态', '胸廓容积'],
+      get: function () {
+        var txt = (document.getElementById('readout').textContent || '');
+        var inhale = txt.indexOf('收缩') >= 0;
+        return [String(bpm), inhale ? '吸气' : '呼气', inhale ? '增大' : '减小'];
+      }
+    },
+    conclude: {
+      q: '吸气与呼气的原理是？',
+      options: [
+        '吸气：肋间肌和膈肌收缩→胸廓容积增大→肺内气压小于外界大气压→气体进入肺；呼气则相反',
+        '吸气：膈肌舒张→胸廓容积增大→气体进入肺',
+        '吸气时肺内气压大于外界大气压'
+      ],
+      answer: 0,
+      hint: '对照记录表：出现「收缩 / 增大」的那一行是吸气还是呼气？此时肺内气压高还是低？',
+      law: '吸气：肋间肌与膈肌收缩，膈顶下降，胸廓容积增大，肺随之扩张，肺内气压低于外界大气压，外界气体进入肺；呼气：肋间肌与膈肌舒张，膈顶上升，胸廓容积缩小，肺内气压高于外界大气压，气体被排出。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
