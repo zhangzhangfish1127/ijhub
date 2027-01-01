@@ -335,6 +335,84 @@
 })();
 
 /* --------------------------------------------------------------------------
+   4.5 IJStats —— 在线人数（当前在线 / 今日访问）
+   数据由 functions/api/stats.js 提供；访客由服务端按 IP + User-Agent 识别，
+   前端 visitor ID 只在服务端拿不到 IP 时作兜底。
+   未配置或请求失败时静默不显示。
+   -------------------------------------------------------------------------- */
+(function () {
+  var VID_KEY = 'ijhub_vid';
+  var PING_GAP = 4 * 60 * 1000;   /* 停留超过 4 分钟补一次心跳，保住「在线」 */
+  var lastPing = 0;
+  var shown = false;
+
+  function visitorId() {
+    var v = '';
+    try { v = localStorage.getItem(VID_KEY) || ''; } catch (e) {}
+    if (!v) {
+      v = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { localStorage.setItem(VID_KEY, v); } catch (e) {}
+    }
+    return v;
+  }
+
+  /* 只在首页左侧栏底部显示，其余页面不请求统计接口 */
+  function host() {
+    return document.querySelector('.side-rail');
+  }
+
+  function paint(data) {
+    var side = host();
+    if (!side) return;
+    var el = side.querySelector('.sidebar-stats');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'sidebar-stats';
+      side.appendChild(el);
+    }
+    el.innerHTML = '当前在线 <b>' + data.online + '</b> 人 · 今日访问 <b>' + data.today + '</b> 人';
+  }
+
+  function ping() {
+    if (window.fetch === undefined) return;
+    if (!host()) return;
+    if (navigator.onLine === false) return;
+    if (Date.now() - lastPing < 30000 && shown) return;
+    lastPing = Date.now();
+    try {
+      fetch('/api/stats?action=ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitor: visitorId() })
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && typeof d.online === 'number' && typeof d.today === 'number') {
+            shown = true;
+            paint(d);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+  function boot() {
+    if (!host()) return;
+    ping();
+    setInterval(function () {
+      if (document.visibilityState !== 'hidden') ping();
+    }, PING_GAP);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && Date.now() - lastPing > PING_GAP) ping();
+    });
+  }
+
+  window.IJStats = { ping: ping };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+/* --------------------------------------------------------------------------
    5. IJ_NAV + IJNav —— 侧栏分组数据与手风琴
    数据放这里（不进 CSS），外观全在 style2.css
    -------------------------------------------------------------------------- */
