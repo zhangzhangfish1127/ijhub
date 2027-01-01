@@ -506,7 +506,7 @@ body.side-hidden .floating-toolbar {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 74px 10px 56px;
+  padding: 74px 10px 76px;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
@@ -1072,7 +1072,7 @@ canvas {
     max-height: none;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 70px 10px 56px;
+    padding: 70px 10px 76px;
   }
   .floating-toolbar {
     width: auto;
