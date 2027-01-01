@@ -215,7 +215,7 @@
 | 6 | **运动学「习题类」页面是否删去**（`train-bridge`、`braking`、`chase-meeting`、`motion-graph`） | `shared/labs.js` 运动学分组 | ⏸ 用户 2026-12-31 决定：**不删，仍在主页显示** |
 | 7 | **mechanics / motion / biology / math / history 共 37 页按最新标准改造** —— 接入探究双模式、去 emoji、补无障碍、放开缩放 | 37 个 html | ✅ 已完成（2027-01-01，全部升第 2 版；历史资料页只补版式） |
 | 8 | **`download/` 2 页版式重做，`exercises/quiz` 与 download 支持双色与无障碍** | `download/index.html`、`download/textbook-download.html`、`exercises/quiz.html` | ✅ 已完成（2027-01-01，三页均升第 2 版） |
-| 9 | **首页左侧栏底部显示「当前在线 / 今日访问」人数** —— 仅在首页左侧栏底部显示，其它页面不请求统计接口 | 新建 `functions/api/stats.js`；改 `shared/common.js`（`IJStats`）、`shared/style.css`、`README.md`、`index.html`（总版本 2.9.0） | ✅ 已完成（2027-01-01，`ijhub_2027-01-01_3`；2027-01-01 调整为仅首页左侧栏底部显示，`ijhub_2027-01-01_4`；需 Cloudflare D1 绑定 `DB`） |
+| 9 | **首页左侧栏底部显示「当前在线 / 今日访问」人数** —— 仅在首页左侧栏底部显示，其它页面不请求统计接口；按「IP + User-Agent」哈希去重计数 | 新建 `functions/api/stats.js`；改 `shared/common.js`（`IJStats`）、`shared/style.css`、`README.md`、`index.html`（总版本 2.9.0） | ✅ 已完成（2027-01-01，`ijhub_2027-01-01_3`；调整为仅首页左侧栏底部显示，`ijhub_2027-01-01_4`；改为按 IP 哈希去重，`ijhub_2027-01-01_5`；升级为 IP + User-Agent 哈希，`ijhub_2027-01-01_6`；需 Cloudflare D1 绑定 `DB`） |
 
 ## 八、变更流水
 
@@ -234,3 +234,5 @@
 | 2027-01-01 | `download/index.html` 百度网盘 / 123 云盘两张卡片「更新至」日期刷为 2027年1月1日（提取码、链接不变），页面升第 3 版 | 随下一次打包 |
 | 2027-01-01 | 新增 `functions/api/stats.js`（D1 统计当前在线 / 今日访问）+ `shared/common.js` 的 `IJStats` 在线人数显示（初版为全站页脚，后移至首页左侧栏）；修复 `shared/labs.js` 化学两条 404 占位；首页总版本升 2.9.0 | `ijhub_2027-01-01_3` |
 | 2027-01-01 | 在线人数从全站页脚改到**首页左侧栏底部**（仅首页请求统计接口，其它页面不再 ping）；README / PROGRESS 架构表述改为「静态前端 + Cloudflare Pages Functions」 | `ijhub_2027-01-01_4` |
+| 2027-01-01 | 在线人数改为**按访客 IP 去重**：`functions/api/stats.js` 取 `CF-Connecting-IP`（回退 `X-Forwarded-For` / `X-Real-IP`），SHA-256 加盐哈希后作为 visitor 键入库（不存原始 IP），拿不到 IP 时才退回前端 visitor；在线数用 `COUNT(DISTINCT visitor)`；README / PROGRESS 同步 | `ijhub_2027-01-01_5` |
+| 2027-01-01 | 统计键升级为**「IP（IPv6 归并 /64）+ User-Agent」哈希**：同一设备无痕/新标签不重复计数，同一出口下不同设备 / 浏览器可区分；只存哈希不存原始 IP / UA；README / PROGRESS 同步 | `ijhub_2027-01-01_6` |
