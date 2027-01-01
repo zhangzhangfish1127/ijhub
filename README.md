@@ -4,7 +4,7 @@
 
 ![在线体验](https://img.shields.io/badge/在线体验-ijhub.ccwu.cc-22c55e)
 
-![纯静态](https://img.shields.io/badge/架构-纯静态前端-3b82f6)
+![架构](https://img.shields.io/badge/架构-静态前端%20%2B%20Functions-3b82f6)
 
 ![交互实验](https://img.shields.io/badge/交互实验-52%20个-8b5cf6)
 
@@ -14,7 +14,7 @@
 
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
-**[ijhub.ccwu.cc](https://ijhub.ccwu.cc)** · 无需注册 · 无需下载 · 纯前端静态站点
+**[ijhub.ccwu.cc](https://ijhub.ccwu.cc)** · 无需注册 · 无需下载 · 打开就能用的交互学习站
 
 ![ijhub 首页（浅色）](shared/hero-light.png)
 
@@ -26,7 +26,7 @@
 
 - **拖一下参数，画面立刻变**：拖动滑块、物体或光源，光路、受力、轨道、波形、细胞结构实时重算，读数和记录表跟着更新。
 - **先探究，再给结论**：实验页支持「探究模式 / 作业模式」切换。探究模式隐藏定理表，按「提出问题 → 先猜一猜 → 动手实测 → 记录数据 → 得出结论」走一遍；作业模式直接亮出定理与公式，适合复习和做题。
-- **打开就能用**：纯静态 HTML / CSS / JS，没有框架、没有构建步骤、没有账号体系，手机、平板、电脑浏览器直接访问。
+- **打开就能用**：页面为 HTML / CSS / JS 静态文件，没有前端框架、没有构建步骤、没有账号体系，手机、平板、电脑浏览器直接访问；仅「记录导出加密」与「在线人数」两个可选功能调用 Pages Functions 接口（后者需 D1）。
 
 站内目前有 **61 个页面**（60 个内页 + 首页），其中 **52 个交互实验页**，覆盖物理（光学、力学、运动学、电与磁）、地球与宇宙、生物、数学、历史，另有语文「历代诗人小传」资料页。
 
@@ -64,7 +64,7 @@
 | 历史       | `history/`     |  1 | 中国历史时间轴（资料页，不设探究卡）                                     | 第 1 版（版式与无障碍已统一）            |
 | 语文       | `chinese/`     |  1 | 历代诗人小传：325 位诗人词人、十四卷，生平 / 家谱 / 逸闻              | 第 1 版                      |
 | 习题       | `exercises/`   |  1 | 光学 / 力学 / 历史三套题库（`?subject=optic\|mechanics\|history`） | 第 2 版，明暗 / 色觉 / 键盘可达       |
-| 资源下载     | `download/`    |  2 | 本站源码多网盘下载、初中全科电子课本                                     | 第 2 版，重做版式与无障碍              |
+| 资源下载     | `download/`    |  2 | 本站源码多网盘下载、初中全科电子课本                                     | 第 3 版（index）/ 第 2 版（textbook），重做版式与无障碍 |
 | 站点工具页    | 根目录            |  4 | 搜索、404、意见反馈、支持我们                                       | —                          |
 
 > `shared/labs.js` 里还有一批尚未建页的规划条目（化学、声学、英语、道法等），会作为占位出现在侧栏与卡片中；实际可用页面以本表和仓库目录为准。完整的改造进度、合并关系与待办见 [`PROGRESS.md`](PROGRESS.md)。
@@ -78,7 +78,7 @@
 - **渲染**：HTML5 Canvas 2D（绝大多数实验）+ WebGL / three.js r147（太阳系、地球自转、月相、四季 4 个 3D 场景，程序化生成纹理，不依赖外部图片）
 - **语言**：原生 JavaScript（ES5 风格，IIFE 包裹，不使用 ES Module）与原生 CSS
 - **样式**：CSS 自定义属性统一管理设计变量（`--bg` `--panel` `--ink` `--brand` `--line` 等），明暗与色觉方案通过根元素属性切换
-- **后端**：仅一个 Cloudflare Pages Function（`functions/api/sync.js`），为本地学习记录的导出文件提供加密与签名校验
+- **后端**：两个 Cloudflare Pages Function —— `functions/api/sync.js` 为本地学习记录的导出文件提供加密与签名校验；`functions/api/stats.js` 统计并返回「当前在线 / 今日访问」人数（依赖 D1 绑定 `DB`）
 - **部署**：Cloudflare Pages，无构建命令，直接发布仓库根目录
 
 ### 核心文件
@@ -86,13 +86,14 @@
 | 文件                       | 作用                                                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shared/style.css`       | 全站样式：设计变量、明暗主题、色觉方案、侧栏、实验版式、探究卡、模块 Tab                                                                                                         |
-| `shared/common.js`       | 全局脚本，暴露 `App`（色觉调色）、`IJIcon`、`IJMode`（明暗三态）、`IJToast`（替代 alert）、`IJVersion`（版本徽标）、`IJNav`（侧栏手风琴）、`IJP`（Canvas 调色板）、`IJLab`（探究 / 作业双模式与合并页 Tab） |
+| `shared/common.js`       | 全局脚本，暴露 `App`（色觉调色）、`IJIcon`、`IJMode`（明暗三态）、`IJToast`（替代 alert）、`IJVersion`（版本徽标）、`IJStats`（首页侧栏在线人数）、`IJNav`（侧栏手风琴）、`IJP`（Canvas 调色板）、`IJLab`（探究 / 作业双模式与合并页 Tab） |
 | `shared/labs.js`         | 全站实验索引数据（`window.LABS_DATA`），首页卡片、侧栏、搜索共用                                                                                                      |
 | `shared/optics.js`       | 光学作图公共库（光线、透镜、坐标与绘制辅助）                                                                                                                         |
 | `shared/bio.js`          | 生物绘图底座：880×550 设计坐标系场景（等比铺满、平移缩放、点击取点）+ 绘图笔（圆角矩形 / 椭圆 / 平滑路径 / 粗管 / 引线标注 / 胶囊标签），biology 7 页共用 |
 | `shared/canvas-theme.js` | Canvas 主题适配层：劫持 `getContext('2d')` 自动做深色亮度映射与色觉灰度处理，支持 `IJCanvas.bypass` 让夜空场景保持本色                                                             |
 | `shared/three.min.js`    | three.js r147（UMD 版，非 ES Module），供太阳系 3D 页面使用                                                                                                  |
 | `functions/api/sync.js`  | 记录导出 / 导入的加密与校验接口（密钥读取环境变量 `IJHUB_SECRET_KEY`）                                                                                                 |
+| `functions/api/stats.js` | 在线人数统计接口：`POST ?action=ping` 打卡、`GET` 读取，返回 `{ online, today, day }`（D1 绑定 `DB`，表自动创建）                                                                  |
 | `PROGRESS.md`            | 页面改造进度、合并记录与待办清单                                                                                                                               |
 
 ### 目录结构
@@ -126,7 +127,7 @@ ijhub/
 ├── chinese/             语文 1 页（历代诗人小传）
 ├── exercises/            习题页 quiz.html 与题库数据 *-data.js
 ├── download/             资源下载 2 页
-└── functions/api/        Cloudflare Pages Function：同步加密接口
+└── functions/api/        Cloudflare Pages Functions：记录加密接口 sync.js + 在线人数接口 stats.js
 ```
 
 ---
@@ -142,32 +143,39 @@ python3 -m http.server 8080
 # 打开 http://localhost:8080
 ```
 
-如果还要调试记录加密接口（`functions/api/sync.js`），用 Wrangler 启动带 Functions 的本地环境：
+如果还要调试接口（`functions/api/sync.js` 记录加密、`functions/api/stats.js` 在线人数），用 Wrangler 启动带 Functions 的本地环境：
 
 ```bash
+# 只调试记录加密
 npx wrangler pages dev . --binding IJHUB_SECRET_KEY=your-secret
+
+# 连在线人数一起调（需要先建好 D1 数据库，见下方部署步骤）
+npx wrangler pages dev . --binding IJHUB_SECRET_KEY=your-secret --d1 DB=<你的-database-id>
 ```
+
+没有接口时网页照常工作：首页侧栏不显示在线人数，导出记录会提示「导出失败」。
 
 ### 部署到 Cloudflare Pages
 
 1. 在 Cloudflare Pages 中连接本仓库；
 2. **构建命令**留空，**输出目录**填 `/`（仓库根目录）；
 3. 在 Pages 设置里配置环境变量 `IJHUB_SECRET_KEY`（未配置时会退回内置默认密钥，仅建议本地测试使用）；
-4. 绑定自定义域名即可。
+4. **在线人数**：在 Cloudflare 控制台 → Storage & Databases → D1 新建一个数据库（名字随意），回到 Pages 项目 → 设置 → 绑定 → 添加 D1 数据库，**变量名填 `DB`**。表结构由 `functions/api/stats.js` 首次调用时自动创建，不需要手工执行 SQL；
+5. 绑定自定义域名即可。
 
-> 站点是纯静态资源，也可以直接放到任何静态托管、对象存储或本地文件服务器上；只有「记录导出加密」功能依赖 Pages Functions。
+> 除「记录导出加密」与「在线人数」两个 Pages Functions 接口外，站点主体均为静态资源，也可以直接放到任何静态托管、对象存储或本地文件服务器上（在线人数接口还需要 D1 绑定 `DB`）。
 
 ---
 
 ## 开发约定
 
-仓库坚持一套明确约束，保证纯静态、可离线、对旧浏览器和 iPad Safari 友好：
+仓库坚持一套明确约束，保证页面静态可离线（两个接口相关功能除外）、对旧浏览器和 iPad Safari 友好：
 
 - **禁止** ES Module、全局 `touchstart` 监听、`alert()`、emoji 图标（图标统一用 `IJIcon` 内联 SVG 线稿）；
 - 所有脚本用 IIFE 包裹，页面引用公共资源统一走 `../shared/...` 相对路径；
 - Canvas 使用 `aspect-ratio: 16/10` + 设备像素比（DPR）适配；背景不要写死颜色，用 `clearRect` 透出面板色；取色走 `App.getTheme()` / `IJP`；
 - 页脚统一放 GitHub 链接，更新日期与版本号由 `IJVersion.render({ page: N })` 注入；
-- **版本号规则**：单页修改内容（新增实验交互、算法、文案、数据、功能修复）时 `page` 加 1；只改版式、配色、公共外壳、全局样式或批量调整时不升版本；首页 `index.html` 使用总版本号（当前 `2.8.0`）；
+- **版本号规则**：单页修改内容（新增实验交互、算法、文案、数据、功能修复）时 `page` 加 1；只改版式、配色、公共外壳、全局样式或批量调整时不升版本；首页 `index.html` 使用总版本号（当前 `2.9.0`）；
 - 新增或合并实验页先改 `shared/labs.js`；首页「精选」顺序改 `index.html` 的 `FEATURED_IDS`。
 
 ### 给实验页接入「探究 / 作业」双模式
