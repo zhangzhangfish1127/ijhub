@@ -4,8 +4,66 @@
 //   POST /api/stats?action=ping   访客打卡，写入后返回最新计数
 //   GET  /api/stats               只读取计数，不记录
 //
+// 访客识别：按「IP（IPv6 归并到 /64）+ User-Agent」组合识别，
+// 经 SHA-256 加盐哈希后作为 visitor 键入库，不保存原始 IP / UA；
+// 同一设备开无痕、换浏览器标签仍是同一访客；同一出口 IP 下不同设备 / 浏览器可区分。
+// 仅当请求里完全拿不到 IP（本地调试）时，才退回前端传来的随机 visitor。
+//
 // 依赖 Cloudflare D1 绑定：变量名 DB（Pages 项目 → 设置 → 绑定 → D1 数据库）
 // 表结构由函数首次调用时自动创建，无需手动执行 SQL。
+const VISITOR_SALT = 'ijhub-stats-ipua-v1';
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(function (b) {
+    return b.toString(16).padStart(2, '0');
+  }).join('');
+}
+
+function clientIp(request) {
+  const cf = request.headers.get('CF-Connecting-IP');
+  if (cf && cf.trim()) return cf.trim();
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff && xff.trim()) return xff.split(',')[0].trim();
+  const real = request.headers.get('X-Real-IP');
+  if (real && real.trim()) return real.trim();
+  return '';
+}
+
+/* IPv6 地址常在同一设备的前缀内轮换，归并到 /64；IPv4 保持完整地址 */
+function normalizeIp(ip) {
+  let s = ip.trim().toLowerCase();
+  if (s.charAt(0) === '[' && s.charAt(s.length - 1) === ']') s = s.slice(1, -1);
+  if (s.indexOf(':') === -1) return s;
+  /* IPv4-mapped IPv6（如 ::ffff:203.0.113.5）按 IPv4 处理 */
+  const mapped = s.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) return mapped[1];
+  const zone = s.indexOf('%');
+  if (zone !== -1) s = s.slice(0, zone);
+  const halves = s.split('::');
+  let groups = [];
+  if (halves.length === 2) {
+    const head = halves[0] ? halves[0].split(':') : [];
+    const tail = halves[1] ? halves[1].split(':') : [];
+    const fill = 8 - head.length - tail.length;
+    if (fill < 0) return s;
+    groups = head.concat(new Array(fill).fill('0'), tail);
+  } else {
+    groups = s.split(':');
+  }
+  if (groups.length !== 8) return s;
+  return groups.slice(0, 4).map(function (g) { return g.replace(/^0+(?=.)/, '') || '0'; }).join(':') + '::/64';
+}
+
+async function visitorKey(request, fallback) {
+  const ip = clientIp(request);
+  if (ip) {
+    const ua = (request.headers.get('User-Agent') || '').trim().slice(0, 256);
+    return 'iu:' + (await sha256Hex(VISITOR_SALT + '|' + normalizeIp(ip) + '|' + ua)).slice(0, 40);
+  }
+  return fallback ? 'v:' + fallback : '';
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -34,8 +92,9 @@ export async function onRequest(context) {
   if (url.searchParams.get('action') === 'ping' && request.method === 'POST') {
     let body = {};
     try { body = await request.json(); } catch (e) {}
-    visitor = String((body && body.visitor) || '').slice(0, 64).replace(/[^a-zA-Z0-9_-]/g, '');
-    if (!visitor) return json({ error: '缺少 visitor 参数' }, 400);
+    const fallback = String((body && body.visitor) || '').slice(0, 60).replace(/[^a-zA-Z0-9_-]/g, '');
+    visitor = await visitorKey(request, fallback);
+    if (!visitor) return json({ error: '无法识别访客' }, 400);
   }
 
   async function ensureSchema() {
@@ -63,7 +122,7 @@ export async function onRequest(context) {
           .bind(new Date(now + CN_OFFSET - 30 * 86400000).toISOString().slice(0, 10)).run();
       }
     }
-    const online = await env.DB.prepare('SELECT COUNT(*) AS c FROM visits WHERE last_seen >= ?1')
+    const online = await env.DB.prepare('SELECT COUNT(DISTINCT visitor) AS c FROM visits WHERE last_seen >= ?1')
       .bind(now - ONLINE_WINDOW).first();
     const today = await env.DB.prepare('SELECT COUNT(*) AS c FROM visits WHERE day = ?1')
       .bind(day).first();
