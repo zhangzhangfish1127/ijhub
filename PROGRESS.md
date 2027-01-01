@@ -215,7 +215,7 @@
 | 6 | **运动学「习题类」页面是否删去**（`train-bridge`、`braking`、`chase-meeting`、`motion-graph`） | `shared/labs.js` 运动学分组 | ⏸ 用户 2026-12-31 决定：**不删，仍在主页显示** |
 | 7 | **mechanics / motion / biology / math / history 共 37 页按最新标准改造** —— 接入探究双模式、去 emoji、补无障碍、放开缩放 | 37 个 html | ✅ 已完成（2027-01-01，全部升第 2 版；历史资料页只补版式） |
 | 8 | **`download/` 2 页版式重做，`exercises/quiz` 与 download 支持双色与无障碍** | `download/index.html`、`download/textbook-download.html`、`exercises/quiz.html` | ✅ 已完成（2027-01-01，三页均升第 2 版） |
-| 9 | **首页左侧栏底部显示「当前在线 / 今日访问」人数** —— 仅在首页左侧栏底部显示，其它页面不请求统计接口；按「IP + User-Agent」哈希去重计数 | 新建 `functions/api/stats.js`；改 `shared/common.js`（`IJStats`）、`shared/style.css`、`README.md`、`index.html`（总版本 2.9.0） | ✅ 已完成（2027-01-01，`ijhub_2027-01-01_3`；调整为仅首页左侧栏底部显示，`ijhub_2027-01-01_4`；改为按 IP 哈希去重，`ijhub_2027-01-01_5`；升级为 IP + User-Agent 哈希，`ijhub_2027-01-01_6`；需 Cloudflare D1 绑定 `DB`） |
+| 9 | **首页左侧栏底部显示「当前在线 / 今日访问」人数** —— 仅在首页左侧栏底部显示，其它页面不请求统计接口；按「IP + User-Agent」哈希去重计数；第二行显示「你是今日第 X 人」（当天首次访问序号，跨日重新计） | 新建 `functions/api/stats.js`；改 `shared/common.js`（`IJStats`）、`shared/style.css`、`README.md`、`index.html`（总版本 2.9.0） | ✅ 已完成（2027-01-01，`ijhub_2027-01-01_3`；调整为仅首页左侧栏底部显示，`ijhub_2027-01-01_4`；改为按 IP 哈希去重，`ijhub_2027-01-01_5`；升级为 IP + User-Agent 哈希，`ijhub_2027-01-01_6`；第二行定为「你是今日第 X 人」，`ijhub_2027-01-01_8`；需 Cloudflare D1 绑定 `DB`） |
 
 ## 八、变更流水
 
@@ -236,3 +236,5 @@
 | 2027-01-01 | 在线人数从全站页脚改到**首页左侧栏底部**（仅首页请求统计接口，其它页面不再 ping）；README / PROGRESS 架构表述改为「静态前端 + Cloudflare Pages Functions」 | `ijhub_2027-01-01_4` |
 | 2027-01-01 | 在线人数改为**按访客 IP 去重**：`functions/api/stats.js` 取 `CF-Connecting-IP`（回退 `X-Forwarded-For` / `X-Real-IP`），SHA-256 加盐哈希后作为 visitor 键入库（不存原始 IP），拿不到 IP 时才退回前端 visitor；在线数用 `COUNT(DISTINCT visitor)`；README / PROGRESS 同步 | `ijhub_2027-01-01_5` |
 | 2027-01-01 | 统计键升级为**「IP（IPv6 归并 /64）+ User-Agent」哈希**：同一设备无痕/新标签不重复计数，同一出口下不同设备 / 浏览器可区分；只存哈希不存原始 IP / UA；README / PROGRESS 同步 | `ijhub_2027-01-01_6` |
+| 2027-01-01 | 首页侧栏统计新增一行「你是第 X 人」：`stats.js` 新增 `visitors` 表登记全站唯一访客并按首次出现排序返回 `you`，首次建表时用现有 `visits` 数据补种；`common.js` 展示两行、`style.css` 调大侧栏底部留白；README / PROGRESS 同步 | `ijhub_2027-01-01_7` |
+| 2027-01-01 | 侧栏统计确定为两行：第一行「当前在线 X 人 · 今日访问 Y 人」，第二行改为「你是今日第 X 人」；`stats.js` 用 `day_visitors` 表按当天首次出现排序返回 `todayYou`，移除全站累计 `visitors` 逻辑；侧栏留白回调 76px；README / PROGRESS 同步 | `ijhub_2027-01-01_8` |
