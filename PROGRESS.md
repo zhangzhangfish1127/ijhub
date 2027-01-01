@@ -1,6 +1,6 @@
 # ijhub 项目改造进度
 
-> 最后更新：2027-01-01　首页总版本：2.8.0　全站 60 个内页 + 首页 1 个  
+> 最后更新：2027-01-01　首页总版本：2.9.0　全站 60 个内页 + 首页 1 个  
 > 本文件只记录「页面改造」进度，每轮改完由开发侧更新。
 
 ## 一、总览
@@ -16,7 +16,7 @@
 | 数学 | `math/` | 1 | ✅ 已完成（探究卡已在实验区上方） | ✅ | — | 第 2 版 |
 | 历史 | `history/` | 1 | — 资料页，不设探究卡（版式 / 无障碍已统一） | ✅ | — | 第 1 版 |
 | 语文（资料页） | `chinese/` | 1 | — 资料页（诗人小传） | — | — | 第 1 版 |
-| 习题 / 资源下载 / 工具页 | `exercises/` `download/` 根目录 | 7 | — 非实验页 | ✅ | — | 第 2 版（quiz / download 2 页），工具页第 2 版 |
+| 习题 / 资源下载 / 工具页 | `exercises/` `download/` 根目录 | 7 | — 非实验页 | ✅ | — | 第 2 版（quiz、textbook-download）、`download/index.html` 第 3 版，工具页第 2 版 |
 
 **探究式改造进度：52 / 52 个实验页（100%）—— 全部实验页已接入探究 / 作业双模式**
 
@@ -173,7 +173,7 @@
 | 页面 | 版本 | 本轮改动 |
 |---|---|---|
 | `exercises/quiz.html` | 第 2 版 | 自建明暗双色令牌（`--ok-bg` / `--bad-bg` / `--on-brand`，深色各一套）；答案输入框、选项按钮、判分按钮全部改走令牌，深色下文字对比度正常；补 `:focus-visible` 焦点环、按钮 `type="button"`、选项 `aria-pressed` 与 `aria-label`、进度条 `role="progressbar"` + `aria-valuenow`、`aria-live`（进度 / 判分 / 解析）、出错盒 `role="alert"`；文档标题随科目更新；标准页脚 + 返回箭头 |
-| `download/index.html` | 第 2 版 | 版式重做：`.dl-group` 分组 + `.dl-grid` 卡片（圆角 14、面板色、hover 轻抬、`focus-visible` 轮廓），卡片含 SVG 线稿图标、版本标签（最新版 / 月更 / 官方 / 第三方）、说明与提取码小字；4 张卡（GitHub 仓库、OpenList 直链、百度网盘、123 云盘）；全部颜色走令牌，`prefers-reduced-motion` 降级 |
+| `download/index.html` | 第 3 版 | 版式重做：`.dl-group` 分组 + `.dl-grid` 卡片（圆角 14、面板色、hover 轻抬、`focus-visible` 轮廓），卡片含 SVG 线稿图标、版本标签（最新版 / 月更 / 官方 / 第三方）、说明与提取码小字；4 张卡（GitHub 仓库、OpenList 直链、百度网盘、123 云盘）；全部颜色走令牌，`prefers-reduced-motion` 降级 | 2027-01-01 起：百度网盘 / 123 云盘两张卡片的「更新至」日期刷为 2027年1月1日（提取码、链接不变），页面升第 3 版。 |
 | `download/textbook-download.html` | 第 2 版 | 同一套 `.dl-*` 版式与无障碍处理，3 张卡（国家中小学智慧教育平台、人教版官网、夸克网盘全科 PDF） |
 
 ## 五、labs.js 里尚未建页面的条目（共 50 条：41 条 `#` + 9 条指向不存在的文件）
@@ -215,6 +215,7 @@
 | 6 | **运动学「习题类」页面是否删去**（`train-bridge`、`braking`、`chase-meeting`、`motion-graph`） | `shared/labs.js` 运动学分组 | ⏸ 用户 2026-12-31 决定：**不删，仍在主页显示** |
 | 7 | **mechanics / motion / biology / math / history 共 37 页按最新标准改造** —— 接入探究双模式、去 emoji、补无障碍、放开缩放 | 37 个 html | ✅ 已完成（2027-01-01，全部升第 2 版；历史资料页只补版式） |
 | 8 | **`download/` 2 页版式重做，`exercises/quiz` 与 download 支持双色与无障碍** | `download/index.html`、`download/textbook-download.html`、`exercises/quiz.html` | ✅ 已完成（2027-01-01，三页均升第 2 版） |
+| 9 | **首页左侧栏底部显示「当前在线 / 今日访问」人数** —— 仅在首页左侧栏底部显示，其它页面不请求统计接口 | 新建 `functions/api/stats.js`；改 `shared/common.js`（`IJStats`）、`shared/style.css`、`README.md`、`index.html`（总版本 2.9.0） | ✅ 已完成（2027-01-01，`ijhub_2027-01-01_3`；2027-01-01 调整为仅首页左侧栏底部显示，`ijhub_2027-01-01_4`；需 Cloudflare D1 绑定 `DB`） |
 
 ## 八、变更流水
 
@@ -230,3 +231,6 @@
 | 2026-12-31 | 新增本地页 `chinese/poets.html`（历代诗人小传 325 家，语文卡片改本地）；support / feedback 加「鸣谢」「更新日志」表格（暂无）并升第 2 版；electricity 4 页按最新标准接入探究双模式、去 emoji、补无障碍并升第 2 版；首页总版本升 2.7.0 | `ijhub_2026-12-31` |
 | 2027-01-01 | mechanics 20 / motion 8 / biology 7 / math 1 / history 1 共 37 页按最新标准接入探究双模式并升第 2 版（历史资料页只补版式）；修复生物 7 页画布被压成 300px 的版式缺陷；`exercises/quiz` 与 `download/` 2 页支持双色与无障碍，download 两页版式重做并升第 2 版；首页总版本升 2.8.0 | `ijhub_2027-01-01` |
 | 2027-01-01 | 生物 7 页整页重绘：新建 `shared/bio.js`（880×550 设计坐标场景 + 绘图笔 + 引线标注），细胞 / 消化 / 心脏 / 光合 / 反射 / 呼吸六页全画面重画并重做交互，分类页改为「分类路径」壳层（7 张等级卡 + 同级同类胶囊）；补 3 条器官说明；均仍为第 2 版 | `ijhub_2027-01-01_1` |
+| 2027-01-01 | `download/index.html` 百度网盘 / 123 云盘两张卡片「更新至」日期刷为 2027年1月1日（提取码、链接不变），页面升第 3 版 | 随下一次打包 |
+| 2027-01-01 | 新增 `functions/api/stats.js`（D1 统计当前在线 / 今日访问）+ `shared/common.js` 的 `IJStats` 在线人数显示（初版为全站页脚，后移至首页左侧栏）；修复 `shared/labs.js` 化学两条 404 占位；首页总版本升 2.9.0 | `ijhub_2027-01-01_3` |
+| 2027-01-01 | 在线人数从全站页脚改到**首页左侧栏底部**（仅首页请求统计接口，其它页面不再 ping）；README / PROGRESS 架构表述改为「静态前端 + Cloudflare Pages Functions」 | `ijhub_2027-01-01_4` |
