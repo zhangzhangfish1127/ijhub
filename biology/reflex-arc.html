@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>反射弧演示 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+    flex-shrink: 0;
+  }
+  .info-panel.show { display: block; }
+  .info-panel h3 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-panel h3 .close-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: normal;
+    padding: 0 6px;
+    line-height: 1;
+  }
+  .info-panel h3 .close-x:hover { color: var(--danger); }
+  .info-panel p {
+    margin: 0;
+    line-height: 1.8;
+    font-size: 13px;
+    text-indent: 2em;
+    color: var(--ink-2);
+  }
+  .info-panel .meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    text-indent: 0;
+    line-height: 1.6;
+  }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>反射弧演示</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>结构</th><th>功能</th><th>组成</th></tr></thead>
+    <tbody>
+      <tr data-id="receptor"><td>感受器</td><td>接受刺激，产生冲动</td><td>感觉神经末梢</td></tr>
+      <tr data-id="afferent"><td>传入神经</td><td>传导冲动至中枢</td><td>感觉神经元</td></tr>
+      <tr data-id="center"><td>神经中枢</td><td>分析综合，发出冲动</td><td>脊髓灰质等</td></tr>
+      <tr data-id="efferent"><td>传出神经</td><td>传导冲动至效应器</td><td>运动神经元</td></tr>
+      <tr data-id="effector"><td>效应器</td><td>作出反应</td><td>运动神经末梢及肌肉</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <button id="stimBtn">施加刺激</button>
+  <button id="resetBtn" class="secondary">重置状态</button>
+
+  <div class="row" style="margin-top:12px;">
+    <input type="checkbox" id="labelToggle" checked>
+    <label for="labelToggle" style="margin:0;">显示结构名称</label>
+  </div>
+
+  <div class="readout" id="readout" aria-live="polite">
+    点击“施加刺激”触发反射<br>
+    点击画布中的结构查看详细说明
+  </div>
+  <div class="nav-hint">注意电信号在突触处的传递方向</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="反射弧示意：感受器、传入神经、神经中枢、传出神经与效应器连成的通路，可施加刺激观察信号传导" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">反射弧由感受器、传入神经、神经中枢、传出神经、效应器组成，神经冲动单向传导。</p>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3><span id="infoTitle"></span><span class="close-x" id="infoClose">×</span></h3>
+    <p id="infoBody"></p>
+    <div class="meta" id="infoMeta"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var INFO = {
+    receptor: {
+      title: '感受器',
+      meta: '反射弧的起点',
+      desc: '感受器是由感觉神经末梢组成的结构，能感受外界环境或体内的刺激，并产生神经冲动。例如皮肤中的触觉感受器、痛觉感受器，以及眼中的视觉感受器等。'
+    },
+    afferent: {
+      title: '传入神经',
+      meta: '连接感受器与神经中枢',
+      desc: '又称感觉神经。它将感受器产生的神经冲动，由外周传导至神经中枢（如脊髓）。注意，神经冲动在这一段是单向传导的。'
+    },
+    center: {
+      title: '神经中枢',
+      meta: '反射弧的核心',
+      desc: '神经中枢由脑或脊髓中的灰质构成。它接收传入神经传来的冲动，进行分析和综合，然后产生新的神经冲动，传给传出神经。图中的突触（间隙）保证了信号传导的单向性，只能从前一个神经元传给后一个神经元。'
+    },
+    efferent: {
+      title: '传出神经',
+      meta: '连接神经中枢与效应器',
+      desc: '又称运动神经。它将神经中枢发出的指令（神经冲动）传导到效应器。如果传出神经受损，虽然能感觉到刺激，但肌肉无法作出反应。'
+    },
+    effector: {
+      title: '效应器',
+      meta: '执行反应的器官',
+      desc: '效应器是由传出神经末梢及其支配的肌肉或腺体组成的。当它接收到传出神经传来的冲动时，肌肉就会收缩，或腺体分泌，从而发生我们看到的反应。'
+    }
+  };
+
+  var isStimulating = false;
+  var signalProgress = 0;
+  var muscleContraction = 0;
+  var showLabel = true;
+  var activeSelection = null;
+  var t0 = 0;
+
+  var panel = document.getElementById('infoPanel');
+  var infoTitle = document.getElementById('infoTitle');
+  var infoBody = document.getElementById('infoBody');
+  var infoMeta = document.getElementById('infoMeta');
+  var readout = document.getElementById('readout');
+
+  /* 信号经过的完整通路（感受器 → 传入 → 中枢 → 传出 → 效应器） */
+  var TRACK = [[150, 156], [196, 166], [252, 158], [302, 146], [348, 150], [380, 190], [404, 226], [424, 252], [452, 282], [434, 322], [404, 350], [350, 362], [288, 370], [236, 394], [196, 414]];
+
+  function polyLen(p) { var l = 0; for (var i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; }
+  function polyAt(pts, t) {
+    var total = polyLen(pts), d = Math.max(0, Math.min(1, t)) * total, acc = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var s = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (acc + s >= d) {
+        var k = s ? (d - acc) / s : 0;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
+      }
+      acc += s;
+    }
+    return pts[pts.length - 1];
+  }
+
+  /* ---------- 皮肤（感受器） ---------- */
+  function drawSkin(p) {
+    var hot = activeSelection === 'receptor';
+    p.rr(36, 66, 214, 170, 22, p.lin(40, 66, 240, 236, [[0, '#fff3ea'], [0.5, '#fbe4d4'], [1, '#f4d3bf']]), hot ? '#2563eb' : '#d3a98f', hot ? 2.6 : 2);
+    p.save();
+    p.clipRR(36, 66, 214, 170, 22);
+    /* 表皮 */
+    p.path([[30, 96], [90, 86], [160, 90], [246, 104], [246, 120], [160, 106], [90, 102], [30, 112]], true, '#f6cdb7');
+    /* 真皮纹理 */
+    for (var i = 0; i < 3; i++) {
+      p.path([[48, 132 + i * 28], [110, 124 + i * 28], [180, 132 + i * 28], [234, 126 + i * 28]], false, null, 'rgba(214,168,140,0.55)', 1.6, true);
+    }
+    /* 皮下脂肪 */
+    for (var j = 0; j < 12; j++) {
+      p.circ(58 + (j % 6) * 34, 206 + Math.floor(j / 6) * 18, 7, 'rgba(250,226,168,0.9)', 'rgba(226,201,140,0.8)', 1);
+    }
+    /* 感觉神经末梢（树状） */
+    var tips = [[112, 104], [138, 96], [164, 100], [186, 108]];
+    for (var k = 0; k < tips.length; k++) {
+      p.path([[152, 158], [140, 132], [tips[k][0], tips[k][1]]], false, null, '#8d6a4f', 2.2, true);
+      p.circ(tips[k][0], tips[k][1], 3.2, '#f0c24a', '#a97c25', 1);
+    }
+    p.restore();
+    /* 受体本体（受刺激时发光） */
+    var act = isStimulating && signalProgress < 12;
+    if (act) { p.circ(150, 152, 14, 'rgba(240,190,60,0.35)'); }
+    p.circ(150, 152, 7, act ? '#f3c33f' : '#e7b64a', '#a97c25', 1.4);
+  }
+
+  /* ---------- 脊髓横切（神经中枢） ---------- */
+  function drawCord(p) {
+    var hot = activeSelection === 'center';
+    var CX = 456, CY = 268, RX = 86, RY = 108;
+    p.shadow('rgba(120,110,150,0.16)', 14, 5);
+    p.ell(CX, CY, RX, RY, p.rad(CX - 30, CY - 40, 10, RX * 1.6, [[0, '#fffdf7'], [0.7, '#f8f0dd'], [1, '#efe4c9']]), hot ? '#2563eb' : '#cbb88e', hot ? 2.8 : 2.2);
+    p.noShadow();
+    /* 灰质（蝶形） */
+    p.save();
+    p.ctx.globalAlpha = 0.95;
+    /* 背角（细长，朝上外）与腹角（较宽，朝下外），中间灰质连合 */
+    p.ell(CX - 30, CY - 40, 13, 31, '#c1abc4', '#a48fa6', 1.2, 0.34);
+    p.ell(CX + 30, CY - 40, 13, 31, '#c1abc4', '#a48fa6', 1.2, -0.34);
+    p.ell(CX - 36, CY + 30, 17, 30, '#c1abc4', '#a48fa6', 1.2, -0.42);
+    p.ell(CX + 36, CY + 30, 17, 30, '#c1abc4', '#a48fa6', 1.2, 0.42);
+    p.rr(CX - 16, CY - 40, 32, 78, 15, '#c1abc4', null, 0);
+    p.restore();
+    /* 中央管 */
+    p.circ(CX, CY, 6, 'rgba(255,255,255,0.9)', 'rgba(164,143,166,0.9)', 1.2);
+    /* 白质分界线 */
+    p.save();
+    p.clipCircle(CX, CY, 0);
+    p.restore();
+    /* 背根神经节 */
+    p.ell(330, 150, 24, 14, '#f2e2c8', '#c0a87e', 1.6, -0.15);
+    /* 前角运动神经元（多极） */
+    p.save();
+    p.ctx.translate(452, 286);
+    for (var i = 0; i < 6; i++) {
+      var a = i * Math.PI / 3 + 0.4;
+      p.line(0, 0, Math.cos(a) * 15, Math.sin(a) * 12, '#a48fa6', 2);
+    }
+    p.restore();
+    p.circ(452, 286, 9, '#b79ec0', '#8f79a0', 1.4);
+    p.circ(452, 286, 3.4, 'rgba(80,60,95,0.75)');
+  }
+
+  /* ---------- 神经纤维 ---------- */
+  function drawNerve(p, pts, kind, hot) {
+    var outer = kind === 'aff' ? '#e6d3ae' : '#e3d0b6';
+    p.path(pts, false, null, '#b9a17a', 13, true);
+    p.path(pts, false, null, outer, 9.2, true);
+    /* 髓鞘结节 */
+    var total = polyLen(pts), steps = Math.floor(total / 26);
+    for (var i = 1; i < steps; i++) {
+      var c = polyAt(pts, i / steps);
+      p.circ(c[0], c[1], 5.2, 'rgba(255,255,255,0.55)');
+    }
+    if (hot) p.path(pts, false, null, '#2563eb', 15, true);
+  }
+
+  /* ---------- 肌肉（效应器） ---------- */
+  function drawMuscle(p) {
+    var hot = activeSelection === 'effector';
+    var k = muscleContraction;
+    p.save();
+    p.ctx.translate(140, 430);
+    p.ctx.scale(1 - 0.14 * k, 1 + 0.18 * k);
+    p.ctx.translate(-140, -430);
+    /* 肌腱 */
+    p.rr(44, 418, 40, 24, 10, '#f6efe2', '#cdbda2', 1.6);
+    p.rr(206, 418, 40, 24, 10, '#f6efe2', '#cdbda2', 1.6);
+    /* 肌腹 */
+    p.shadow('rgba(180,90,90,0.18)', 12, 4);
+    p.ell(140, 430, 82, 38, p.lin(60, 400, 230, 462, [[0, '#f0b3ae'], [0.45, '#e0817f'], [1, '#c9605f']]), hot ? '#2563eb' : '#a94a4c', hot ? 2.6 : 2);
+    p.noShadow();
+    p.ell(118, 416, 48, 14, 'rgba(255,255,255,0.35)', null, 0, -0.12);
+    /* 肌纤维 */
+    for (var i = 0; i < 5; i++) {
+      p.path([[74, 414 + i * 9], [140, 408 + i * 9], [210, 416 + i * 9]], false, null, 'rgba(150,70,72,0.28)', 1.6, true);
+    }
+    /* 运动终板 */
+    p.path([[196, 414], [206, 424], [212, 434]], false, null, '#b9a17a', 5, true);
+    p.circ(208, 430, 6, 'rgba(243,200,80,0.9)');
+    p.restore();
+  }
+
+  /* ---------- 信号 ---------- */
+  function drawSignal(p) {
+    if (signalProgress <= 0) return;
+    var prog = signalProgress / 100;
+    for (var i = 0; i < 4; i++) {
+      var tt = prog - i * 0.028;
+      if (tt < 0) continue;
+      var pt = polyAt(TRACK, tt);
+      var r = 6 - i * 1.1;
+      p.save();
+      p.ctx.globalAlpha = 0.85 - i * 0.22;
+      p.circ(pt[0], pt[1], r + 6, 'rgba(243,196,66,0.28)');
+      p.circ(pt[0], pt[1], r, '#f6c93f');
+      p.circ(pt[0] - r * 0.3, pt[1] - r * 0.3, r * 0.4, 'rgba(255,255,255,0.8)');
+      p.restore();
+    }
+  }
+
+  /* ---------- 标注 ---------- */
+  function render(p) {
+    p.ell(440, 280, 340, 250, 'rgba(240,246,252,0.55)');
+
+    /* 通路（先画神经，后画器官覆盖接点） */
+    drawNerve(p, [[196, 166], [252, 158], [302, 146], [356, 152], [384, 194], [406, 228]], 'aff', activeSelection === 'afferent');
+    drawNerve(p, [[404, 350], [350, 362], [288, 370], [236, 394], [206, 410]], 'eff', activeSelection === 'efferent');
+
+    drawSkin(p);
+    drawCord(p);
+    drawMuscle(p);
+    drawSignal(p);
+
+    /* 突触放大提示 */
+    if (activeSelection === 'center') {
+      p.circ(456, 268, 116, null, 'rgba(37,99,235,0.25)', 4);
+    }
+
+    /* 状态标牌 */
+    var stateTxt = isStimulating ? '传导中 ' + signalProgress.toFixed(0) + '%' : (signalProgress >= 99 ? '已到达效应器' : '未刺激');
+    var stateCol = isStimulating ? '#b07d18' : (signalProgress >= 99 ? '#9a3b45' : '#5c6b7a');
+    p.rr(26, 22, 210, 40, 12, 'rgba(255,252,242,0.96)', 'rgba(206,186,140,0.75)', 1.3);
+    p.text('状态：' + stateTxt, 40, 42, { size: 14.5, weight: 700, color: stateCol });
+    p.text(muscleContraction > 0.3 ? '效应器：肌肉收缩' : '效应器：肌肉舒张',
+      520, 42, { size: 13.5, weight: 600, color: muscleContraction > 0.3 ? '#9a3b45' : '#6b7c8e' });
+
+    if (showLabel) {
+      var c = function (id) { return activeSelection === id ? '#1d4ed8' : '#41546b'; };
+      var w = function (id) { return activeSelection === id ? 700 : 600; };
+      p.callout('感受器', 152, 140, 92, 276, { side: 'l', color: c('receptor'), size: 13, weight: w('receptor') });
+      p.callout('传入神经', 300, 148, 372, 92, { side: 'r', color: c('afferent'), size: 13, weight: w('afferent') });
+      p.callout('神经中枢', 502, 226, 606, 176, { side: 'r', color: c('center'), size: 13, weight: w('center') });
+      p.callout('传出神经', 300, 368, 320, 468, { side: 'r', color: c('efferent'), size: 13, weight: w('efferent') });
+      p.callout('效应器', 206, 424, 236, 508, { side: 'r', color: c('effector'), size: 13, weight: w('effector') });
+      /* 小的补充标注 */
+      p.callout('脊髓（灰质）', 486, 306, 640, 300, { side: 'r', color: '#7d6b86', size: 12, weight: 600 });
+    }
+  }
+
+  /* ---------- 命中 ---------- */
+  function hitTest(x, y) {
+    if (x > 40 && x < 248 && y > 70 && y < 234) return 'receptor';
+    if (Math.pow((x - 456) / 92, 2) + Math.pow((y - 268) / 114, 2) <= 1) return 'center';
+    if (x > 44 && x < 248 && y > 398 && y < 466) return 'effector';
+    if (y < 220 && x > 200 && x < 410) return 'afferent';
+    if (y > 344 && y < 420 && x > 200 && x < 400) return 'efferent';
+    return null;
+  }
+
+  /* ---------- 交互 ---------- */
+  function showInfo(id) {
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('active');
+    if (!id || !INFO[id]) {
+      activeSelection = null;
+      panel.classList.remove('show');
+      readout.innerHTML = '点击「施加刺激」触发反射<br>点击画布中的结构查看详细说明';
+      return;
+    }
+    activeSelection = id;
+    infoTitle.textContent = INFO[id].title;
+    infoBody.textContent = INFO[id].desc;
+    infoMeta.textContent = INFO[id].meta;
+    panel.classList.add('show');
+    var tr = document.querySelector('#caseTable tr[data-id="' + id + '"]');
+    if (tr) tr.classList.add('active');
+    readout.innerHTML = '<b>' + INFO[id].title + '</b><br>' + INFO[id].meta;
+  }
+
+  function updateState() {
+    var st = isStimulating ? '传导中' : (signalProgress >= 100 ? '信号已到达效应器' : '未刺激');
+    return st;
+  }
+
+  var view = IJBio.scene(document.getElementById('cv'), {
+    zoomable: true,
+    onPick: function (x, y) { showInfo(hitTest(x, y)); },
+    render: render,
+    update: function (dt) {
+      if (isStimulating) {
+        signalProgress += dt * 62;
+        if (signalProgress >= 100) { signalProgress = 100; isStimulating = false; }
+      }
+      /* 效应器在信号到达后收缩，随后舒张 */
+      var target = signalProgress >= 86 ? 1 : 0;
+      if (target && !isStimulating) {
+        if (muscleContraction < 1) muscleContraction = Math.min(1, muscleContraction + dt * 5);
+        else if (signalProgress >= 100) {
+          /* 收缩保持 1 秒再舒张 */
+          t0 += dt;
+          if (t0 > 1.1) { muscleContraction = Math.max(0, muscleContraction - dt * 2.2); }
+        }
+      } else {
+        t0 = 0;
+        if (signalProgress < 86) muscleContraction = Math.max(0, muscleContraction - dt * 3);
+      }
+    }
+  });
+  view.start();
+
+  /* 读数与表格高亮随状态更新 */
+  var lastTxt = '';
+  (function tick() {
+    var txt = updateState();
+    if (txt !== lastTxt) {
+      lastTxt = txt;
+      var rows = document.querySelectorAll('#caseTable tbody tr');
+      var cur = isStimulating ? 'afferent' : (signalProgress >= 100 ? 'effector' : '');
+      for (var i = 0; i < rows.length; i++) {
+        if (!activeSelection) rows[i].classList.toggle('active', !!cur && rows[i].getAttribute('data-id') === cur);
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  document.getElementById('stimBtn').addEventListener('click', function () {
+    isStimulating = true; signalProgress = 0; muscleContraction = 0; t0 = 0;
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    isStimulating = false; signalProgress = 0; muscleContraction = 0; t0 = 0;
+    view.resetView(); showInfo(null);
+  });
+  document.getElementById('labelToggle').addEventListener('change', function (e) { showLabel = e.target.checked; });
+  document.getElementById('infoClose').addEventListener('click', function () { showInfo(null); });
+
+  var trs = document.querySelectorAll('#caseTable tbody tr');
+  for (var i = 0; i < trs.length; i++) {
+    (function (tr) {
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', function () { showInfo(tr.getAttribute('data-id')); });
+    })(trs[i]);
+  }
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '一个完整的反射弧由哪五部分组成？兴奋在其中按什么方向传导？',
+    guess: {
+      q: '先猜：神经冲动在反射弧中的传导方向是？',
+      options: [
+        '感受器 → 传入神经 → 神经中枢 → 传出神经 → 效应器，单向传导',
+        '效应器 → 传出神经 → 神经中枢 → 传入神经 → 感受器',
+        '沿着神经纤维可以双向随意传导'
+      ]
+    },
+    tip: '点击「施加刺激」看信号沿反射弧传导，点击画布中各结构查看说明，注意信号经过突触时的方向。',
+    record: {
+      cols: ['刺激状态', '信号进度/%', '效应器反应'],
+      get: function () {
+        var st = isStimulating ? '传导中' : (signalProgress >= 100 ? '已到达效应器' : '未刺激');
+        return [st, signalProgress.toFixed(0), muscleContraction > 0.3 ? '肌肉收缩' : '肌肉舒张'];
+      }
+    },
+    conclude: {
+      q: '反射弧的组成与传导方向是？',
+      options: [
+        '感受器 → 传入神经 → 神经中枢 → 传出神经 → 效应器，五者缺一不可，信号单向传导',
+        '只要有效应器就能完成反射，不需要神经中枢',
+        '信号在反射弧中可以双向传导'
+      ],
+      answer: 0,
+      hint: '点「施加刺激」后，看信号亮到哪个结构，再想想如果切断传入神经还能不能完成反射。',
+      law: '反射弧由感受器、传入神经、神经中枢、传出神经、效应器五部分组成，任一环节受损反射都不能完成。神经冲动沿反射弧单向传导；在突触处只能由突触前膜传给突触后膜（单向传递）。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
