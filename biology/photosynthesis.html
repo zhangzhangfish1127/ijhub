@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>光合作用与呼吸作用 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+    flex-shrink: 0;
+  }
+  .info-panel.show { display: block; }
+  .info-panel h3 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-panel h3 .close-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: normal;
+    padding: 0 6px;
+    line-height: 1;
+  }
+  .info-panel h3 .close-x:hover { color: var(--danger); }
+  .info-panel p {
+    margin: 0;
+    line-height: 1.8;
+    font-size: 13px;
+    text-indent: 2em;
+    color: var(--ink-2);
+  }
+  .info-panel .meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    text-indent: 0;
+    line-height: 1.6;
+  }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>光合作用与呼吸作用</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>作用</th><th>场所</th><th>原料与产物</th></tr></thead>
+    <tbody>
+      <tr data-id="photo"><td>光合作用</td><td>叶绿体</td><td>CO₂+H₂O → 有机物+O₂</td></tr>
+      <tr data-id="resp"><td>呼吸作用</td><td>线粒体</td><td>有机物+O₂ → CO₂+H₂O</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>光照强度 = <span id="lightVal">50</span> %
+    <input type="range" id="lightRange" min="0" max="100" value="50" step="1">
+  </label>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+
+  <div class="nav-hint">观察光照强度改变时，气孔处气体流动方向的变化</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="光合作用与呼吸作用示意：叶片、气孔与气体进出方向随光照强度变化" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">光合作用在叶绿体中进行、需要光，吸收二氧化碳放出氧气；呼吸作用在线粒体中进行、昼夜不停。</p>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3><span id="infoTitle"></span><span class="close-x" id="infoClose">×</span></h3>
+    <p id="infoBody"></p>
+    <div class="meta" id="infoMeta"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var INFO = {
+    photo: {
+      title: '光合作用',
+      meta: '场所：叶绿体 · 条件：光照',
+      desc: '绿色植物通过叶绿体，利用光能，把二氧化碳和水转化成储存着能量的有机物（主要是淀粉），并且释放出氧气的过程。光合作用是地球上生物生存的基础，它不仅为植物自身提供了营养物质，也为其他生物提供了食物和氧气来源。'
+    },
+    resp: {
+      title: '呼吸作用',
+      meta: '场所：线粒体 · 条件：时刻进行',
+      desc: '细胞利用氧气，将有机物分解成二氧化碳和水，并且将储存在有机物中的能量释放出来，供给生命活动的需要。呼吸作用是生物的共同特征，无论白天黑夜，植物都在进行呼吸作用，它释放的能量是植物进行各项生命活动（如吸收无机盐、运输物质）的动力。'
+    }
+  };
+
+  var light = 50;
+  var activeSelection = null;
+  var timeAcc = 0;
+
+  var panel = document.getElementById('infoPanel');
+  var infoTitle = document.getElementById('infoTitle');
+  var infoBody = document.getElementById('infoBody');
+  var infoMeta = document.getElementById('infoMeta');
+  var readout = document.getElementById('readout');
+
+  /* 补偿点：光照低于 30% 时呼吸作用占优 */
+  function net() { return light - 30; }
+
+  /* ---------- 气体分子 ---------- */
+  var IN_PATH = [[48, 452], [150, 420], [268, 372], [352, 330]];
+  var OUT_PATH = [[352, 250], [256, 176], [140, 122], [54, 84]];
+  var molecules = [];
+  function initMol() {
+    molecules.length = 0;
+    for (var i = 0; i < 12; i++) {
+      molecules.push({ t: (i / 12 + Math.random() * 0.05) % 1, kind: i % 2, path: i % 2, size: 3 + Math.random() * 1.4 });
+    }
+  }
+  initMol();
+
+  function polyAt(pts, t) {
+    var total = 0, i, segs = [];
+    for (i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(d); total += d; }
+    var want = Math.max(0, Math.min(1, t)) * total, acc = 0;
+    for (i = 1; i < pts.length; i++) {
+      if (acc + segs[i - 1] >= want) {
+        var k = segs[i - 1] ? (want - acc) / segs[i - 1] : 0;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
+      }
+      acc += segs[i - 1];
+    }
+    return pts[pts.length - 1];
+  }
+
+  /* ---------- 叶片 ---------- */
+  var LEAF = [[90, 300], [150, 200], [280, 150], [430, 158], [540, 220], [500, 330], [380, 400], [230, 396], [130, 356]];
+  function drawLeaf(p) {
+    p.save();
+    p.shadow('rgba(90,130,90,0.20)', 18, 8);
+    p.path(LEAF, true, p.lin(120, 160, 520, 400, [[0, '#8fc98b'], [0.5, '#65b06a'], [1, '#468f52']]), null, 0, true);
+    p.noShadow();
+    p.path(LEAF, true, null, '#3d7f47', 2.2, true);
+    p.save();
+    p.path(LEAF, true, null, null); p.ctx.clip();
+    /* 主脉 */
+    p.path([[128, 350], [230, 312], [340, 262], [452, 208], [520, 186]], false, null, 'rgba(46,105,56,0.85)', 4.5, true);
+    p.path([[128, 350], [230, 312], [340, 262], [452, 208], [520, 186]], false, null, 'rgba(226,247,226,0.55)', 1.6, true);
+    /* 侧脉 */
+    for (var i = 0; i < 6; i++) {
+      var bx = 190 + i * 54, by = 336 - i * 26;
+      p.path([[bx, by], [bx + 26, by - 46], [bx + 70, by - 68]], false, null, 'rgba(46,105,56,0.5)', 2, true);
+      p.path([[bx, by], [bx + 30, by + 34], [bx + 72, by + 52]], false, null, 'rgba(46,105,56,0.45)', 2, true);
+    }
+    /* 高光 */
+    p.ell(250, 230, 86, 34, 'rgba(255,255,255,0.22)', null, 0, -0.22);
+    p.restore();
+    /* 气孔 */
+    for (var s2 = 0; s2 < 3; s2++) {
+      var sx = 300 + s2 * 62, sy = 388 - s2 * 6;
+      p.ell(sx, sy, 8, 3.4, 'rgba(30,80,44,0.75)', 'rgba(220,245,220,0.6)', 1, -0.15);
+    }
+    /* 叶柄 */
+    p.path([[110, 344], [70, 372], [52, 392]], false, null, '#3d7f47', 9, true);
+    p.path([[110, 344], [70, 372], [52, 392]], false, null, '#6fb072', 6, true);
+    p.restore();
+  }
+
+  /* ---------- 放大镜：叶肉细胞 ---------- */
+  function drawInset(p) {
+    var CX = 722, CY = 268, R = 148;
+    p.circ(CX, CY, R + 6, 'rgba(255,255,255,0.9)');
+    p.circ(CX, CY, R, p.rad(CX - 40, CY - 60, 20, R * 1.5, [[0, '#f7fdf4'], [0.7, '#eef8e9'], [1, '#e2f1dd']]), '#8bb98c', 2.4);
+    p.save();
+    p.clipCircle(CX, CY, R - 2);
+
+    /* 细胞壁 */
+    p.rr(CX - R + 14, CY - R + 20, (R - 14) * 2, (R - 10) * 2, 26, null, 'rgba(150,180,140,0.55)', 5);
+    p.rr(CX - R + 19, CY - R + 25, (R - 19) * 2, (R - 15) * 2, 22, null, 'rgba(190,214,180,0.5)', 2);
+
+    /* 叶绿体（主角） */
+    p.save();
+    p.ctx.translate(CX - 34, CY - 44);
+    p.ctx.rotate(-0.28);
+    p.ell(0, 0, 74, 44, p.lin(-70, -40, 70, 44, [[0, '#8ecf8c'], [0.5, '#5aa765'], [1, '#3d8850']]), '#2f6d3d', 2.2);
+    p.ell(-22, -16, 30, 13, 'rgba(255,255,255,0.3)');
+    var selected = activeSelection === 'photo';
+    for (var i = -1; i <= 1; i++) {
+      var gx = i * 34 - 4;
+      for (var j = 0; j < 4; j++) {
+        var gy = (i % 2 ? -14 : -6) + j * 10;
+        p.rr(gx - 15, gy - 3, 30, 7, 3.4, 'rgba(30,84,44,' + (0.62 - j * 0.06) + ')');
+      }
+    }
+    if (selected) { p.ell(0, 0, 78, 48, null, '#2563eb', 2.6); p.ell(0, 0, 82, 52, null, 'rgba(37,99,235,0.22)', 5); }
+    p.restore();
+
+    /* 线粒体 */
+    p.save();
+    p.ctx.translate(CX + 58, CY + 62);
+    p.ctx.rotate(0.5);
+    p.rr(-56, -28, 112, 56, 28, p.lin(-56, -28, 56, 28, [[0, '#f8b98f'], [0.55, '#e08a5b'], [1, '#c2693f']]), '#9c4e2b', 2.2);
+    p.rr(-44, -20, 88, 24, 12, 'rgba(255,255,255,0.24)');
+    p.ctx.beginPath();
+    p.ctx.moveTo(-34, 12);
+    for (var k = 0; k < 4; k++) {
+      var x0 = -34 + k * 17;
+      p.ctx.quadraticCurveTo(x0 + 8.5, -12, x0 + 17, 12);
+    }
+    p.ctx.strokeStyle = 'rgba(120,52,24,0.6)'; p.ctx.lineWidth = 2; p.ctx.lineCap = 'round'; p.ctx.stroke();
+    if (activeSelection === 'resp') { p.rr(-60, -32, 120, 64, 32, null, '#2563eb', 2.6); }
+    p.restore();
+
+    /* 光照箭头（进入叶绿体） */
+    if (net() > 0) {
+      p.arrow(CX - 132, CY - 96, CX - 88, CY - 68, 'rgba(230,168,40,0.95)', 2.4, 8);
+    }
+    p.restore();
+
+    /* 标注 */
+    p.callout('叶绿体', CX - 96, CY - 78, CX + 62, CY - 214, { side: 'r', color: activeSelection === 'photo' ? '#1d4ed8' : '#41546b', size: 13, weight: activeSelection === 'photo' ? 700 : 600 });
+    p.callout('线粒体', CX + 78, CY + 78, CX - 86, CY + 176, { side: 'l', color: activeSelection === 'resp' ? '#1d4ed8' : '#41546b', size: 13, weight: activeSelection === 'resp' ? 700 : 600 });
+  }
+
+  /* ---------- 太阳 ---------- */
+  function drawSun(p) {
+    var cx = 96, cy = 88, r = 30;
+    var a = 0.35 + light / 100 * 0.65;
+    for (var i = 0; i < 12; i++) {
+      var ang = i * Math.PI / 6 + timeAcc * 0.15;
+      var r1 = r + 8, r2 = r + 14 + (light / 100) * 12;
+      p.line(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1, cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2,
+        'rgba(240,178,52,' + (0.35 + 0.55 * a) + ')', 3.4);
+    }
+    p.circ(cx, cy, r, p.rad(cx - 8, cy - 10, 4, r * 1.4, [[0, '#fff6cf'], [0.6, '#f6c65a'], [1, '#e8a92f']]), '#d99a20', 1.6);
+    if (light > 62) {
+      p.save(); p.ctx.globalAlpha = 0.16;
+      p.circ(cx, cy, 52 + (light - 62) * 0.5, 'rgba(246,198,90,0.9)');
+      p.restore();
+    }
+  }
+
+  /* ---------- 总渲染 ---------- */
+  function render(p) {
+    var n = net();
+    p.ell(440, 280, 330, 250, 'rgba(238,247,238,0.55)');
+
+    drawSun(p);
+    drawLeaf(p);
+
+    /* 气体分子 */
+    for (var i = 0; i < molecules.length; i++) {
+      var m = molecules[i];
+      /* m.kind 0 = CO₂, 1 = O₂；光合占优时 CO₂ 进、O₂ 出 */
+      var co2In = n > 0;
+      /* CO₂：光合强时沿进入通道；O₂：光合强时沿排出通道 */
+      var base = m.kind === 0 ? (co2In ? IN_PATH : OUT_PATH) : (co2In ? OUT_PATH : IN_PATH);
+      var tt = m.t;
+      var pt = polyAt(base, tt);
+      var alpha = Math.min(1, Math.min(tt, 1 - tt) * 6 + 0.15);
+      p.save();
+      p.ctx.globalAlpha = alpha * (m.kind === 0 ? 0.95 : 0.95);
+      if (m.kind === 0) {
+        p.circ(pt[0], pt[1], m.size, '#5f7a8c');
+        p.circ(pt[0] - m.size * 0.3, pt[1] - m.size * 0.3, m.size * 0.36, 'rgba(255,255,255,0.65)');
+      } else {
+        p.circ(pt[0], pt[1], m.size, '#4fa3da');
+        p.circ(pt[0] - m.size * 0.3, pt[1] - m.size * 0.32, m.size * 0.4, 'rgba(255,255,255,0.75)');
+      }
+      p.restore();
+    }
+
+    drawInset(p);
+
+    /* 状态标牌 */
+    p.rr(340, 20, 300, 42, 12, n > 0 ? 'rgba(240,250,238,0.96)' : 'rgba(240,246,252,0.96)',
+      n > 0 ? 'rgba(120,170,120,0.7)' : 'rgba(120,150,190,0.7)', 1.3);
+    p.text(n > 0 ? '光合作用 > 呼吸作用' : (n === 0 ? '光合作用 = 呼吸作用' : '光合作用 < 呼吸作用'),
+      490, 34, { size: 14.5, weight: 700, color: n > 0 ? '#2f6b46' : '#37587c', align: 'center' });
+    p.text(n > 0 ? '净吸收 CO₂、放出 O₂' : (n === 0 ? '没有净气体交换' : '净吸收 O₂、放出 CO₂'),
+      490, 52, { size: 12, weight: 500, color: '#6b7c8e', align: 'center' });
+
+    /* 图例 */
+    p.circ(64, 512, 5, '#5f7a8c'); p.text('CO₂', 76, 512, { size: 12.5, color: '#4a5d6d' });
+    p.circ(126, 512, 5, '#4fa3da'); p.text('O₂', 138, 512, { size: 12.5, color: '#3a6f96' });
+    p.text('光照强度 ' + light + '%', 206, 512, { size: 12.5, color: '#6b7c8e' });
+
+    p.callout('叶片', 220, 320, 196, 462, { side: 'l', color: '#41546b', size: 13 });
+    p.callout('气孔', 424, 380, 470, 462, { side: 'r', color: '#41546b', size: 13 });
+  }
+
+  /* ---------- 命中检测 ---------- */
+  function hitTest(x, y) {
+    if (Math.pow((x - 688) / 78, 2) + Math.pow((y - 224) / 50, 2) <= 1) return 'photo';
+    if (Math.pow((x - 780) / 60, 2) + Math.pow((y - 330) / 32, 2) <= 1) return 'resp';
+    return null;
+  }
+
+  /* ---------- 交互 ---------- */
+  function showInfo(id) {
+    if (!id || !INFO[id]) {
+      activeSelection = null;
+      panel.classList.remove('show');
+      return;
+    }
+    activeSelection = id;
+    infoTitle.textContent = INFO[id].title;
+    infoBody.textContent = INFO[id].desc;
+    infoMeta.textContent = INFO[id].meta || '';
+    panel.classList.add('show');
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('active', rows[i].getAttribute('data-id') === id);
+  }
+
+  function updateReadout() {
+    var n = net();
+    var txt;
+    if (n > 0) txt = '光照 ' + light + '%：光合作用强于呼吸作用，吸收 CO₂、放出 O₂';
+    else if (n === 0) txt = '光照 ' + light + '%：光合作用与呼吸作用相当，没有净气体交换';
+    else txt = '光照 ' + light + '%：呼吸作用强于光合作用，叶片吸收 O₂、放出 CO₂';
+    readout.innerHTML = txt;
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) {
+      var id = rows[i].getAttribute('data-id');
+      rows[i].classList.toggle('active', (n > 0 && id === 'photo') || (n <= 0 && id === 'resp'));
+    }
+  }
+
+  var view = IJBio.scene(document.getElementById('cv'), {
+    zoomable: true,
+    onPick: function (x, y) { showInfo(hitTest(x, y)); },
+    render: render,
+    update: function (dt) {
+      timeAcc += dt;
+      var speed = 0.12 + Math.abs(net()) / 100 * 0.55;
+      for (var i = 0; i < molecules.length; i++) {
+        molecules[i].t += dt * speed;
+        if (molecules[i].t > 1) { molecules[i].t = 0; molecules[i].kind = Math.random() < 0.5 ? 0 : 1; }
+      }
+    }
+  });
+  view.start();
+  updateReadout();
+
+  document.getElementById('lightRange').addEventListener('input', function (e) {
+    light = parseInt(e.target.value, 10);
+    document.getElementById('lightVal').textContent = light;
+    updateReadout();
+  });
+  document.getElementById('infoClose').addEventListener('click', function () { showInfo(null); });
+
+  var trs = document.querySelectorAll('#caseTable tbody tr');
+  for (var i = 0; i < trs.length; i++) {
+    (function (tr) {
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', function () { showInfo(tr.getAttribute('data-id')); });
+    })(trs[i]);
+  }
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '光合作用需要什么条件？光照强弱如何影响叶片进出的气体？',
+    guess: {
+      q: '先猜：把光照强度调到 0，叶片会吸收氧气还是二氧化碳？',
+      options: [
+        '吸收氧气、放出二氧化碳：此时只有呼吸作用',
+        '仍然吸收二氧化碳、放出氧气',
+        '既不放氧也不吸二氧化碳'
+      ]
+    },
+    tip: '拖动光照强度滑块，从 0 到 100 缓慢增大，观察气孔处气体流向和左侧读数（吸收 / 释放）。',
+    record: {
+      cols: ['光照强度/%', '净气体交换'],
+      get: function () {
+        var txt = (document.getElementById('readout').textContent || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+        return [String(light), txt || '—'];
+      }
+    },
+    conclude: {
+      q: '光合作用与呼吸作用的关系是？',
+      options: [
+        '光合作用在叶绿体中进行，需要光，吸收 CO₂ 放出 O₂；呼吸作用在线粒体中进行，时时刻刻进行；光照弱时呼吸作用强于光合作用',
+        '有光时才进行呼吸作用，无光时才进行光合作用',
+        '光合作用和呼吸作用是同一个过程，只是叫法不同'
+      ],
+      answer: 0,
+      hint: '把光照从 0 慢慢调大，看「净气体交换」这一列在哪一点从吸收 O₂ 变成吸收 CO₂（光补偿点）。',
+      law: '光合作用（叶绿体）：CO₂ + H₂O → 有机物 + O₂，需要光，只在有光时进行；呼吸作用（线粒体）：有机物 + O₂ → CO₂ + H₂O，所有活细胞昼夜不停地进行。光照很弱时呼吸作用大于光合作用；光补偿点时两者相等。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
