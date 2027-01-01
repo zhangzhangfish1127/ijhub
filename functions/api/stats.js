@@ -106,9 +106,28 @@ export async function onRequest(context) {
       '  PRIMARY KEY (day, visitor)' +
       ')'
     ).run();
+    /* 每日访客登记表：按当天首次出现顺序给「你是今日第 X 人」编号 */
+    await env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS day_visitors (' +
+      '  day TEXT NOT NULL,' +
+      '  visitor TEXT NOT NULL,' +
+      '  first_seen INTEGER NOT NULL,' +
+      '  PRIMARY KEY (day, visitor)' +
+      ')'
+    ).run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_day_visitors_day_first ON day_visitors(day, first_seen)').run();
+    /* 首次建表时把 visits 里当天已有的访客补登记 */
+    const seededDay = await env.DB.prepare('SELECT COUNT(*) AS c FROM day_visitors').first();
+    if (!seededDay || !seededDay.c) {
+      await env.DB.prepare(
+        'INSERT OR IGNORE INTO day_visitors (day, visitor, first_seen) ' +
+        'SELECT day, visitor, last_seen FROM visits'
+      ).run();
+    }
   }
 
   async function query() {
+    let todayYou = null;
     if (visitor) {
       // 30 秒内重复打卡不重复写，省写入次数
       await env.DB.prepare(
@@ -116,21 +135,34 @@ export async function onRequest(context) {
         'ON CONFLICT(day, visitor) DO UPDATE SET last_seen = excluded.last_seen ' +
         'WHERE excluded.last_seen - visits.last_seen > 30000'
       ).bind(day, visitor, now).run();
+      // 登记今日访客（只记当天首次出现时间），算出「你是今日第 X 人」
+      await env.DB.prepare('INSERT OR IGNORE INTO day_visitors (day, visitor, first_seen) VALUES (?1, ?2, ?3)')
+        .bind(day, visitor, now).run();
+      const mineDay = await env.DB.prepare('SELECT first_seen FROM day_visitors WHERE day = ?1 AND visitor = ?2')
+        .bind(day, visitor).first();
+      const dayFirst = mineDay ? mineDay.first_seen : now;
+      const dayRank = await env.DB.prepare(
+        'SELECT COUNT(*) AS c FROM day_visitors WHERE day = ?1 AND (first_seen < ?2 OR (first_seen = ?2 AND visitor <= ?3))'
+      ).bind(day, dayFirst, visitor).first();
+      todayYou = (dayRank && dayRank.c) || 0;
       // 约 2% 概率顺手清掉 30 天前的旧记录
       if (Math.random() < 0.02) {
-        await env.DB.prepare('DELETE FROM visits WHERE day < ?1')
-          .bind(new Date(now + CN_OFFSET - 30 * 86400000).toISOString().slice(0, 10)).run();
+        const cutoff = new Date(now + CN_OFFSET - 30 * 86400000).toISOString().slice(0, 10);
+        await env.DB.prepare('DELETE FROM visits WHERE day < ?1').bind(cutoff).run();
+        await env.DB.prepare('DELETE FROM day_visitors WHERE day < ?1').bind(cutoff).run();
       }
     }
     const online = await env.DB.prepare('SELECT COUNT(DISTINCT visitor) AS c FROM visits WHERE last_seen >= ?1')
       .bind(now - ONLINE_WINDOW).first();
     const today = await env.DB.prepare('SELECT COUNT(*) AS c FROM visits WHERE day = ?1')
       .bind(day).first();
-    return {
+    const out = {
       online: (online && online.c) || 0,
       today: (today && today.c) || 0,
       day: day,
     };
+    if (todayYou !== null) out.todayYou = todayYou;
+    return out;
   }
 
   try {
