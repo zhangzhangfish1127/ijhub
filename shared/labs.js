@@ -113,8 +113,8 @@ window.LABS_DATA = [
   {
     id: 'chemistry', name: '化学',
     items: [
-      { title: '溶解度曲线', desc: '温度对溶解度的影响', id: 'solubility', url: 'chemistry/solubility.html', done: true },
-      { title: '酸碱指示剂与 pH', desc: '石蕊与酚酞的颜色魔法', id: 'ph-indicator', url: 'chemistry/ph-indicator.html', done: true },
+      { title: '溶解度曲线', desc: '温度对溶解度的影响', url: '#', done: false },
+      { title: '酸碱指示剂与 pH', desc: '石蕊与酚酞的颜色魔法', url: '#', done: false },
       { title: '质量守恒定律', desc: '反应前后的微观粒子重组', url: '#', done: false },
       { title: '金属活动性顺序', desc: '置换反应模拟', url: '#', done: false },
       { title: '酸碱滴定曲线', desc: 'pH 随加碱量变化的突跃', url: '#', done: false },
