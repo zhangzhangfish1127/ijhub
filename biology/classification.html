@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>动植物分类系统 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .stage { position: relative; }
+  
+  /* 隐藏的 HTML 表格，用于导出或作为备用视图，但这里我们主要用 Canvas 渲染表格 */
+  #tableContainer {
+    display: none;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background: var(--panel);
+    padding: 20px;
+    box-sizing: border-box;
+  }
+  .taxonomy-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .taxonomy-table th, .taxonomy-table td {
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .taxonomy-table th {
+    background: var(--panel-2);
+    color: var(--ink);
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+  }
+  .taxonomy-table tr:nth-child(even) { background: var(--panel-3); }
+  .taxonomy-table tr:hover { background: var(--brand-bg); }
+  .taxonomy-table .highlight { background: #fef08a; font-weight: bold; }
+
+  /* 控制面板按钮组 */
+  .view-toggle {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .view-toggle button {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--panel);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--ink-2);
+  }
+  .view-toggle button.active {
+    background: var(--brand);
+    color: #fff;
+    border-color: var(--brand-ink);
+  }
+
+  .specimen-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .specimen-btn {
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--line-strong);
+    background: var(--panel-2);
+    cursor: pointer;
+  }
+  .specimen-btn:hover { background: var(--line); }
+  .specimen-btn.active { background: var(--ok); color: #fff; border-color: var(--ok); }
+
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 12px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>动植物分类系统</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>层级</th><th>名称</th></tr></thead>
+    <tbody id="pathTable">
+      <tr><td>界</td><td>—</td></tr>
+      <tr><td>门</td><td>—</td></tr>
+      <tr><td>纲</td><td>—</td></tr>
+      <tr><td>目</td><td>—</td></tr>
+      <tr><td>科</td><td>—</td></tr>
+      <tr><td>属</td><td>—</td></tr>
+      <tr><td>种</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <div class="view-toggle">
+    <button id="btnMindmap" class="active">分类路径</button>
+    <button id="btnTable">数据表格</button>
+  </div>
+
+  <div class="row">
+    <label for="rangeSelect" style="margin:0;">分类范围</label>
+    <select id="rangeSelect" style="margin-left:auto;">
+      <option value="junior">仅初中考点 (图1,2)</option>
+      <option value="full">全部分类层级 (界门纲目科属种)</option>
+    </select>
+  </div>
+
+  <div style="font-size:13px;color:var(--ink-3);margin-top:16px;font-weight:bold;">代表动植物 (点击查看分类路径)</div>
+  <div class="specimen-list" id="specimenList">
+    <!-- JS 动态生成 -->
+  </div>
+
+  <div class="readout" id="readout" style="margin-top:16px;" aria-live="polite">
+    点击画布中的等级卡片或上方物种<br>查看其完整的分类学归属。
+  </div>
+  <div class="nav-hint">点击等级卡片看同类，表格视图可上下滚动</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage" id="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="动植物分类系统：分类路径与数据表格两种视图，可查看各物种的分类归属" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">分类等级由大到小为界、门、纲、目、科、属、种，等级越低共同特征越多。</p>
+    <div id="tableContainer">
+      <table class="taxonomy-table" id="taxTable">
+        <thead>
+          <tr>
+            <th>界</th><th>门</th><th>纲</th><th>目</th><th>科</th><th>属</th><th>种 (代表生物)</th>
+          </tr>
+        </thead>
+        <tbody id="taxTbody">
+          <!-- JS 动态生成 -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var SPECIMENS = [
+    // ================= 植物界 Plantae =================
+    // 藻类
+    { id: 'spirulina', name: '螺旋藻', kingdom: '植物界', phylum: '蓝藻门', class: '蓝藻纲', order: '颤藻目', family: '颤藻科', genus: '螺旋藻属', species: '螺旋藻', junior: true },
+    { id: 'spirogyra', name: '水绵', kingdom: '植物界', phylum: '绿藻门', class: '接合藻纲', order: '双星藻目', family: '双星藻科', genus: '水绵属', species: '水绵', junior: false },
+    { id: 'kelp', name: '海带', kingdom: '植物界', phylum: '褐藻门', class: '海带纲', order: '海带目', family: '海带科', genus: '海带属', species: '海带', junior: false },
+    // 苔藓植物
+    { id: 'liverwort', name: '地钱', kingdom: '植物界', phylum: '苔藓植物门', class: '地钱纲', order: '地钱目', family: '地钱科', genus: '地钱属', species: '地钱', junior: false },
+    { id: 'moss', name: '葫芦藓', kingdom: '植物界', phylum: '苔藓植物门', class: '藓纲', order: '葫芦藓目', family: '葫芦藓科', genus: '葫芦藓属', species: '葫芦藓', junior: true },
+    { id: 'true_moss', name: '真藓', kingdom: '植物界', phylum: '苔藓植物门', class: '藓纲', order: '真藓目', family: '真藓科', genus: '真藓属', species: '真藓', junior: false },
+    // 蕨类与石松类
+    { id: 'lycopodium', name: '石松', kingdom: '植物界', phylum: '蕨类植物门', class: '石松纲', order: '石松目', family: '石松科', genus: '石松属', species: '石松', junior: false },
+    { id: 'horsetail', name: '木贼', kingdom: '植物界', phylum: '蕨类植物门', class: '木贼纲', order: '木贼目', family: '木贼科', genus: '木贼属', species: '木贼', junior: false },
+    { id: 'fern', name: '肾蕨', kingdom: '植物界', phylum: '蕨类植物门', class: '木贼纲', order: '水龙骨目', family: '肾蕨科', genus: '肾蕨属', species: '肾蕨', junior: true },
+    { id: 'polypody', name: '瓦韦', kingdom: '植物界', phylum: '蕨类植物门', class: '木贼纲', order: '水龙骨目', family: '水龙骨科', genus: '瓦韦属', species: '瓦韦', junior: false },
+    // 裸子植物
+    { id: 'cycad', name: '苏铁', kingdom: '植物界', phylum: '裸子植物门', class: '苏铁纲', order: '苏铁目', family: '苏铁科', genus: '苏铁属', species: '苏铁', junior: false },
+    { id: 'ginkgo', name: '银杏', kingdom: '植物界', phylum: '裸子植物门', class: '银杏纲', order: '银杏目', family: '银杏科', genus: '银杏属', species: '银杏', junior: true },
+    { id: 'pine', name: '马尾松', kingdom: '植物界', phylum: '裸子植物门', class: '松柏纲', order: '松柏目', family: '松科', genus: '松属', species: '马尾松', junior: false },
+    { id: 'arborvitae', name: '侧柏', kingdom: '植物界', phylum: '裸子植物门', class: '松柏纲', order: '松柏目', family: '柏科', genus: '侧柏属', species: '侧柏', junior: false },
+    { id: 'gnetum', name: '买麻藤', kingdom: '植物界', phylum: '裸子植物门', class: '买麻藤纲', order: '买麻藤目', family: '买麻藤科', genus: '买麻藤属', species: '买麻藤', junior: false },
+    // 被子植物 - 基部
+    { id: 'amborella', name: '无油樟', kingdom: '植物界', phylum: '被子植物门', class: '基部被子植物', order: '无油樟目', family: '无油樟科', genus: '无油樟属', species: '无油樟', junior: false },
+    { id: 'waterlily', name: '睡莲', kingdom: '植物界', phylum: '被子植物门', class: '基部被子植物', order: '睡莲目', family: '睡莲科', genus: '睡莲属', species: '睡莲', junior: false },
+    { id: 'magnolia', name: '玉兰', kingdom: '植物界', phylum: '被子植物门', class: '基部被子植物', order: '木兰目', family: '木兰科', genus: '玉兰属', species: '玉兰', junior: false },
+    { id: 'pepper', name: '胡椒', kingdom: '植物界', phylum: '被子植物门', class: '基部被子植物', order: '胡椒目', family: '胡椒科', genus: '胡椒属', species: '胡椒', junior: false },
+    // 被子植物 - 单子叶植物
+    { id: 'rice', name: '水稻', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '禾本目', family: '禾本科', genus: '稻属', species: '水稻', junior: false },
+    { id: 'corn', name: '玉米', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '禾本目', family: '禾本科', genus: '玉蜀黍属', species: '玉米', junior: true },
+    { id: 'wheat', name: '小麦', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '禾本目', family: '禾本科', genus: '小麦属', species: '小麦', junior: false },
+    { id: 'orchid', name: '蝴蝶兰', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '兰目', family: '兰科', genus: '蝴蝶兰属', species: '蝴蝶兰', junior: false },
+    { id: 'lily', name: '百合', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '百合目', family: '百合科', genus: '百合属', species: '百合', junior: false },
+    { id: 'palm', name: '棕榈', kingdom: '植物界', phylum: '被子植物门', class: '单子叶植物', order: '棕榈目', family: '棕榈科', genus: '棕榈属', species: '棕榈', junior: false },
+    // 被子植物 - 真双子叶植物
+    { id: 'buttercup', name: '毛茛', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '毛茛目', family: '毛茛科', genus: '毛茛属', species: '毛茛', junior: false },
+    { id: 'peach', name: '桃树', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '蔷薇目', family: '蔷薇科', genus: '李属', species: '桃', junior: true },
+    { id: 'rose', name: '月季', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '蔷薇目', family: '蔷薇科', genus: '蔷薇属', species: '月季', junior: false },
+    { id: 'soybean', name: '大豆', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '豆目', family: '豆科', genus: '大豆属', species: '大豆', junior: false },
+    { id: 'cotton', name: '棉花', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '锦葵目', family: '锦葵科', genus: '棉属', species: '棉花', junior: false },
+    { id: 'cabbage', name: '白菜', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物', order: '十字花目', family: '十字花科', genus: '芸苔属', species: '白菜', junior: false },
+    { id: 'sunflower', name: '向日葵', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物(超菊类)', order: '菊目', family: '菊科', genus: '向日葵属', species: '向日葵', junior: false },
+    { id: 'mint', name: '薄荷', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物(超菊类)', order: '唇形目', family: '唇形科', genus: '薄荷属', species: '薄荷', junior: false },
+    { id: 'tomato', name: '番茄', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物(超菊类)', order: '茄目', family: '茄科', genus: '茄属', species: '番茄', junior: false },
+    { id: 'oak', name: '栎树', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物(超蔷薇类)', order: '壳斗目', family: '壳斗科', genus: '栎属', species: '栎树', junior: false },
+    { id: 'pumpkin', name: '南瓜', kingdom: '植物界', phylum: '被子植物门', class: '真双子叶植物(超蔷薇类)', order: '葫芦目', family: '葫芦科', genus: '南瓜属', species: '南瓜', junior: false },
+
+    // ================= 动物界 Animalia - 无脊椎动物 =================
+    // 海绵动物门
+    { id: 'sponge', name: '浴海绵', kingdom: '动物界', phylum: '海绵动物门', class: '寻常海绵纲', order: '海绵目', family: '海绵科', genus: '海绵属', species: '浴海绵', junior: false },
+    // 刺胞动物门
+    { id: 'hydra', name: '水螅', kingdom: '动物界', phylum: '刺胞动物门', class: '水螅纲', order: '水螅目', family: '水螅科', genus: '水螅属', species: '水螅', junior: true },
+    { id: 'jellyfish', name: '海月水母', kingdom: '动物界', phylum: '刺胞动物门', class: '钵水母纲', order: '海月水母目', family: '海月水母科', genus: '海月水母属', species: '海月水母', junior: false },
+    { id: 'coral', name: '造礁珊瑚', kingdom: '动物界', phylum: '刺胞动物门', class: '珊瑚纲', order: '石珊瑚目', family: '珊瑚科', genus: '珊瑚属', species: '造礁珊瑚', junior: false },
+    // 扁形动物门
+    { id: 'planaria', name: '涡虫', kingdom: '动物界', phylum: '扁形动物门', class: '涡虫纲', order: '三肠目', family: '涡虫科', genus: '涡虫属', species: '涡虫', junior: true },
+    { id: 'fluke', name: '血吸虫', kingdom: '动物界', phylum: '扁形动物门', class: '吸虫纲', order: '复殖目', family: '裂体科', genus: '裂体属', species: '日本血吸虫', junior: false },
+    // 线形动物门
+    { id: 'ascaris', name: '蛔虫', kingdom: '动物界', phylum: '线虫动物门', class: '线虫纲', order: '蛔目', family: '蛔科', genus: '蛔属', species: '蛔虫', junior: true },
+    // 轮形动物门
+    { id: 'rotifer', name: '轮虫', kingdom: '动物界', phylum: '轮形动物门', class: '单巢纲', order: '游泳目', family: '臂尾轮科', genus: '臂尾轮属', species: '萼花臂尾轮虫', junior: false },
+    // 环节动物门
+    { id: 'earthworm', name: '蚯蚓', kingdom: '动物界', phylum: '环节动物门', class: '寡毛纲', order: '后孔寡毛目', family: '巨蚓科', genus: '环毛蚓属', species: '蚯蚓', junior: true },
+    { id: 'leech', name: '水蛭', kingdom: '动物界', phylum: '环节动物门', class: '蛭纲', order: '无吻蛭目', family: '医蛭科', genus: '医蛭属', species: '医蛭', junior: false },
+    // 软体动物门
+    { id: 'snail', name: '蜗牛', kingdom: '动物界', phylum: '软体动物门', class: '腹足纲', order: '柄眼目', family: '大蜗牛科', genus: '蜗牛属', species: '蜗牛', junior: true },
+    { id: 'clam', name: '文蛤', kingdom: '动物界', phylum: '软体动物门', class: '双壳纲', order: '帘蛤目', family: '帘蛤科', genus: '文蛤属', species: '文蛤', junior: false },
+    { id: 'octopus', name: '章鱼', kingdom: '动物界', phylum: '软体动物门', class: '头足纲', order: '八腕目', family: '章鱼科', genus: '章鱼属', species: '章鱼', junior: false },
+    { id: 'squid', name: '乌贼', kingdom: '动物界', phylum: '软体动物门', class: '头足纲', order: '乌贼目', family: '乌贼科', genus: '乌贼属', species: '金乌贼', junior: false },
+    // 节肢动物门
+    { id: 'locust', name: '蝗虫', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '直翅目', family: '蝗科', genus: '飞蝗属', species: '东亚飞蝗', junior: true },
+    { id: 'beetle', name: '瓢虫', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '鞘翅目', family: '瓢虫科', genus: '瓢虫属', species: '七星瓢虫', junior: false },
+    { id: 'butterfly', name: '蝴蝶', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '鳞翅目', family: '凤蝶科', genus: '凤蝶属', species: '金凤蝶', junior: false },
+    { id: 'bee', name: '蜜蜂', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '膜翅目', family: '蜜蜂科', genus: '蜜蜂属', species: '意大利蜂', junior: false },
+    { id: 'ant', name: '蚂蚁', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '膜翅目', family: '蚁科', genus: '弓背蚁属', species: '日本弓背蚁', junior: false },
+    { id: 'mosquito', name: '蚊子', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '双翅目', family: '蚊科', genus: '伊蚊属', species: '白纹伊蚊', junior: false },
+    { id: 'stinkbug', name: '蝽', kingdom: '动物界', phylum: '节肢动物门', class: '昆虫纲', order: '半翅目', family: '蝽科', genus: '茶翅蝽属', species: '茶翅蝽', junior: false },
+    { id: 'spider', name: '园蛛', kingdom: '动物界', phylum: '节肢动物门', class: '蛛形纲', order: '蜘蛛目', family: '园蛛科', genus: '园蛛属', species: '大腹园蛛', junior: false },
+    { id: 'scorpion', name: '蝎子', kingdom: '动物界', phylum: '节肢动物门', class: '蛛形纲', order: '蝎目', family: '钳蝎科', genus: '正钳蝎属', species: '东亚钳蝎', junior: false },
+    { id: 'tick', name: '蜱', kingdom: '动物界', phylum: '节肢动物门', class: '蛛形纲', order: '蜱螨目', family: '硬蜱科', genus: '硬蜱属', species: '全沟硬蜱', junior: false },
+    { id: 'shrimp', name: '对虾', kingdom: '动物界', phylum: '节肢动物门', class: '甲壳纲', order: '十足目', family: '对虾科', genus: '对虾属', species: '对虾', junior: false },
+    { id: 'crab', name: '梭子蟹', kingdom: '动物界', phylum: '节肢动物门', class: '甲壳纲', order: '十足目', family: '梭子蟹科', genus: '梭子蟹属', species: '三疣梭子蟹', junior: false },
+    { id: 'centipede', name: '蜈蚣', kingdom: '动物界', phylum: '节肢动物门', class: '多足纲', order: '蜈蚣目', family: '蜈蚣科', genus: '蜈蚣属', species: '少棘蜈蚣', junior: false },
+    { id: 'millipede', name: '马陆', kingdom: '动物界', phylum: '节肢动物门', class: '多足纲', order: '马陆目', family: '圆马陆科', genus: '马陆属', species: '马陆', junior: false },
+    // 苔藓动物门
+    { id: 'bryozoan', name: '苔藓虫', kingdom: '动物界', phylum: '苔藓动物门', class: '裸唇纲', order: '唇口目', family: '草苔虫科', genus: '草苔虫属', species: '多室草苔虫', junior: false },
+    // 棘皮动物门
+    { id: 'starfish', name: '海星', kingdom: '动物界', phylum: '棘皮动物门', class: '海星纲', order: '钳棘目', family: '海盘车科', genus: '海盘车属', species: '海星', junior: true },
+    { id: 'urchin', name: '海胆', kingdom: '动物界', phylum: '棘皮动物门', class: '海胆纲', order: '拱齿目', family: '球海胆科', genus: '球海胆属', species: '光棘球海胆', junior: false },
+    { id: 'seacucumber', name: '海参', kingdom: '动物界', phylum: '棘皮动物门', class: '海参纲', order: '楯手目', family: '海参科', genus: '海参属', species: '仿刺参', junior: false },
+
+    // ================= 动物界 Animalia - 脊索动物门 =================
+    // 软骨鱼纲
+    { id: 'shark', name: '鲨鱼', kingdom: '动物界', phylum: '脊索动物门', class: '软骨鱼纲', order: '真鲨目', family: '真鲨科', genus: '真鲨属', species: '鲨鱼', junior: false },
+    // 辐鳍鱼纲
+    { id: 'carp', name: '鲤鱼', kingdom: '动物界', phylum: '脊索动物门', class: '辐鳍鱼纲', order: '鲤形目', family: '鲤科', genus: '鲤属', species: '鲤鱼', junior: true },
+    { id: 'zebrafish', name: '斑马鱼', kingdom: '动物界', phylum: '脊索动物门', class: '辐鳍鱼纲', order: '鲤形目', family: '鲤科', genus: '鲐属', species: '斑马鱼', junior: false },
+    { id: 'perch', name: '鲈鱼', kingdom: '动物界', phylum: '脊索动物门', class: '辐鳍鱼纲', order: '鲈形目', family: '鮨科', genus: '花鲈属', species: '鲈鱼', junior: false },
+    // 两栖纲
+    { id: 'frog', name: '青蛙', kingdom: '动物界', phylum: '脊索动物门', class: '两栖纲', order: '无尾目', family: '蛙科', genus: '侧褶蛙属', species: '黑斑侧褶蛙', junior: true },
+    { id: 'salamander', name: '大鲵(娃娃鱼)', kingdom: '动物界', phylum: '脊索动物门', class: '两栖纲', order: '有尾目', family: '隐鳃鲵科', genus: '大鲵属', species: '大鲵', junior: false },
+    // 爬行纲
+    { id: 'turtle', name: '乌龟', kingdom: '动物界', phylum: '脊索动物门', class: '爬行纲', order: '龟鳖目', family: '龟科', genus: '乌龟属', species: '乌龟', junior: true },
+    { id: 'snake', name: '王锦蛇', kingdom: '动物界', phylum: '脊索动物门', class: '爬行纲', order: '有鳞目', family: '游蛇科', genus: '锦蛇属', species: '王锦蛇', junior: false },
+    { id: 'crocodile', name: '湾鳄', kingdom: '动物界', phylum: '脊索动物门', class: '爬行纲', order: '鳄目', family: '鳄科', genus: '鳄属', species: '湾鳄', junior: false },
+    // 鸟纲
+    { id: 'sparrow', name: '麻雀', kingdom: '动物界', phylum: '脊索动物门', class: '鸟纲', order: '雀形目', family: '麻雀科', genus: '麻雀属', species: '树麻雀', junior: true },
+    { id: 'chicken', name: '家鸡', kingdom: '动物界', phylum: '脊索动物门', class: '鸟纲', order: '鸡形目', family: '雉科', genus: '原鸡属', species: '家鸡', junior: false },
+    { id: 'duck', name: '绿头鸭', kingdom: '动物界', phylum: '脊索动物门', class: '鸟纲', order: '雁形目', family: '鸭科', genus: '鸭属', species: '绿头鸭', junior: false },
+    { id: 'falcon', name: '游隼', kingdom: '动物界', phylum: '脊索动物门', class: '鸟纲', order: '隼形目', family: '隼科', genus: '隼属', species: '游隼', junior: false },
+    // 哺乳纲
+    { id: 'rat', name: '褐家鼠', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '啮齿目', family: '鼠科', genus: '家鼠属', species: '褐家鼠', junior: false },
+    { id: 'human', name: '人类', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '灵长目', family: '人科', genus: '人属', species: '智人', junior: true },
+    { id: 'panda', name: '大熊猫', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '食肉目', family: '熊科', genus: '大熊猫属', species: '大熊猫', junior: true },
+    { id: 'cat', name: '家猫', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '食肉目', family: '猫科', genus: '猫属', species: '家猫', junior: false },
+    { id: 'wolf', name: '灰狼', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '食肉目', family: '犬科', genus: '犬属', species: '灰狼', junior: false },
+    { id: 'cow', name: '黄牛', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '偶蹄目', family: '牛科', genus: '牛属', species: '黄牛', junior: false },
+    { id: 'whale', name: '蓝鲸', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '偶蹄目(鲸目)', family: '须鲸科', genus: '须鲸属', species: '蓝鲸', junior: false },
+    { id: 'bat', name: '蝙蝠', kingdom: '动物界', phylum: '脊索动物门', class: '哺乳纲', order: '翼手目', family: '蝙蝠科', genus: '鼠耳蝠属', species: '蝙蝠', junior: false }
+  ];
+
+  var viewMode = 'mindmap';   /* 'mindmap'（分类路径）| 'table'（数据表格） */
+  var rangeMode = 'junior';
+  var activeSpecimenId = null;
+  var focusRank = 0;
+
+  var RANKS = ['界', '门', '纲', '目', '科', '属', '种'];
+  var FIELDS = ['kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'species'];
+  var RANK_COLOR = ['#1d4ed8', '#2563eb', '#3b82f6', '#0ea5e9', '#0d9488', '#16a34a', '#65a30d'];
+  var COLS_X = [92, 208, 324, 440, 556, 672, 788];
+  var CARD_Y = 96, CARD_W = 104, CARD_H = 80;
+  var chipRects = [], cardRects = [];
+
+  function filtered() {
+    return SPECIMENS.filter(function (sp) { return rangeMode === 'full' || sp.junior; });
+  }
+  function chainOf(sp) {
+    var out = [];
+    for (var i = 0; i < 7; i++) out.push(sp[FIELDS[i]] || '—');
+    return out;
+  }
+  function currentSpecimen() {
+    var list = filtered();
+    for (var i = 0; i < list.length; i++) if (list[i].id === activeSpecimenId) return list[i];
+    return list[0] || null;
+  }
+  /* 某一级上的同类（同一个上一级分支下的所有名称） */
+  function groupAt(sp, rank) {
+    var list = filtered(), chain = chainOf(sp), names = [], i, j;
+    for (i = 0; i < list.length; i++) {
+      var c = chainOf(list[i]), ok = true;
+      for (j = 0; j < rank; j++) if (c[j] !== chain[j]) { ok = false; break; }
+      if (!ok) continue;
+      if (names.indexOf(c[rank]) < 0) names.push(c[rank]);
+    }
+    return names;
+  }
+
+  /* ---------- 侧栏：物种按钮、路径表、数据表格 ---------- */
+  function renderSpecimenBtns() {
+    var box = document.getElementById('specimenList');
+    box.innerHTML = '';
+    filtered().forEach(function (sp) {
+      var b = document.createElement('div');
+      b.className = 'specimen-btn' + (sp.id === activeSpecimenId ? ' active' : '');
+      b.textContent = sp.name;
+      b.setAttribute('data-id', sp.id);
+      b.addEventListener('click', function () { selectSpecimen(sp.id); });
+      box.appendChild(b);
+    });
+  }
+  function renderTable() {
+    var tbody = document.getElementById('taxTbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    filtered().forEach(function (sp) {
+      var tr = document.createElement('tr');
+      if (sp.id === activeSpecimenId) tr.className = 'highlight';
+      tr.innerHTML =
+        '<td>' + sp.kingdom + '</td><td>' + sp.phylum + '</td><td>' + sp['class'] + '</td>' +
+        '<td>' + sp.order + '</td><td>' + sp.family + '</td><td>' + sp.genus + '</td>' +
+        '<td><b>' + sp.species + '</b><br><span style="font-size:11px;color:var(--ink-3)">(' + sp.name + ')</span></td>';
+      tr.addEventListener('click', function () { selectSpecimen(sp.id); });
+      tbody.appendChild(tr);
+    });
+  }
+  function selectSpecimen(id) {
+    activeSpecimenId = id;
+    var sp = currentSpecimen();
+    if (!sp) return;
+    activeSpecimenId = sp.id;
+
+    var trs = document.querySelectorAll('#pathTable tr');
+    for (var i = 0; i < 7; i++) {
+      if (!trs[i]) continue;
+      if (i === 6) trs[i].children[1].innerHTML = '<b>' + sp.species + '</b> <span style="color:var(--ink-3)">(' + sp.name + ')</span>';
+      else trs[i].children[1].textContent = sp[FIELDS[i]] || '—';
+    }
+    var btns = document.querySelectorAll('.specimen-btn');
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].classList.toggle('active', btns[j].getAttribute('data-id') === sp.id);
+    }
+    if (viewMode === 'table') renderTable();
+    document.getElementById('readout').innerHTML =
+      '当前物种：<b>' + sp.name + '</b><br>属于 ' + sp.kingdom + ' · ' + sp.phylum +
+      '<br><span style="color:var(--ink-3)">点击上方 7 个等级卡片可切换查看同类</span>';
+  }
+
+  function updateView() {
+    var bn = document.getElementById('btnMindmap'), bt = document.getElementById('btnTable');
+    if (bn) bn.classList.toggle('active', viewMode === 'mindmap');
+    if (bt) bt.classList.toggle('active', viewMode === 'table');
+    var cv = document.getElementById('cv'), tc = document.getElementById('tableContainer');
+    if (viewMode === 'mindmap') {
+      cv.style.display = 'block'; tc.style.display = 'none';
+    } else {
+      cv.style.display = 'none'; tc.style.display = 'block';
+      renderTable();
+    }
+  }
+
+  /* ---------- 画布 ---------- */
+  function wrapLines(p, text, maxW, size, weight) {
+    var out = [], cur = '';
+    for (var i = 0; i < text.length; i++) {
+      var next = cur + text[i];
+      if (p.measure(next, size, weight) > maxW && cur) { out.push(cur); cur = text[i]; }
+      else cur = next;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function drawRankCard(p, x, sp, i) {
+    var chain = chainOf(sp);
+    var name = chain[i];
+    var focused = focusRank === i;
+    var selectedCol = (i === 6);
+
+    /* 等级圆 */
+    p.circ(x, 62, 19, p.lin(x - 12, 44, x + 12, 80, [[0, RANK_COLOR[i]], [1, 'rgba(255,255,255,0.25)']]), RANK_COLOR[i], 1.2);
+    p.circ(x, 62, 16, null, 'rgba(255,255,255,0.45)', 1);
+    p.text(RANKS[i], x, 62, { size: 16, weight: 700, color: '#ffffff', align: 'center' });
+
+    /* 卡片 */
+    var fill = selectedCol ? 'rgba(240,253,244,0.98)' : 'rgba(255,255,255,0.98)';
+    if (focused) fill = i === 6 ? 'rgba(236,253,243,0.98)' : 'rgba(239,246,255,0.98)';
+    var stroke = focused ? (i === 6 ? '#16a34a' : '#2563eb') : 'rgba(148,163,184,0.75)';
+    p.save();
+    if (focused) p.shadow('rgba(37,99,235,0.22)', 14, 4);
+    p.rr(x - CARD_W / 2, CARD_Y, CARD_W, CARD_H, 14, fill, stroke, focused ? 2.2 : 1.4);
+    p.noShadow();
+    p.restore();
+
+    /* 名称（最多两行） */
+    var size = name.length <= 4 ? 16 : (name.length <= 6 ? 14 : 12.2);
+    var lines = wrapLines(p, name, CARD_W - 18, size, 700);
+    if (lines.length > 2) { lines = [lines[0], lines[1].slice(0, lines[1].length - 1) + '…']; }
+    for (var k = 0; k < lines.length; k++) {
+      p.text(lines[k], x, CARD_Y + CARD_H / 2 - (lines.length - 1) * 9 + k * 18,
+        { size: size, weight: 700, color: '#1f3a55', align: 'center' });
+    }
+
+    /* 本级同类数量 */
+    var g = groupAt(sp, i);
+    p.text('同级 ' + g.length + ' 个', x, CARD_Y + CARD_H + 16, { size: 11.5, weight: 600, color: '#8394a6', align: 'center' });
+
+    /* 箭头 */
+    if (i < 6) {
+      p.arrow(x + CARD_W / 2 + 1, CARD_Y + CARD_H / 2, COLS_X[i + 1] - CARD_W / 2 - 3, CARD_Y + CARD_H / 2,
+        'rgba(148,163,184,0.9)', 2, 7);
+    }
+    cardRects.push({ x: x - CARD_W / 2, y: CARD_Y, w: CARD_W, h: CARD_H, rank: i });
+  }
+
+  function render(p) {
+    var sp = currentSpecimen();
+    chipRects = []; cardRects = [];
+    if (!sp) return;
+
+    p.text('以「' + sp.name + '」为例的分类路径', 32, 24, { size: 14, weight: 700, color: '#4a6076' });
+    p.text('等级由大到小：界 → 种　·　等级越低，包含生物越少、共同特征越多', 848, 24,
+      { size: 12, weight: 500, color: '#8394a6', align: 'right' });
+
+    for (var i = 0; i < 7; i++) drawRankCard(p, COLS_X[i], sp, i);
+
+    /* 同类面板：先排版，按实际行数决定高度 */
+    var names = groupAt(sp, focusRank);
+    var chain = chainOf(sp);
+    var chips = [], cx0 = 48, cy0 = 250, chipH = 26, gap = 8, rowY = [250];
+    for (var a = 0; a < names.length; a++) {
+      var cw = p.measure(names[a], 12.5, 600) + 22;
+      if (cx0 + cw > 836) { cx0 = 48; cy0 += chipH + gap; rowY.push(cy0); }
+      if (cy0 > 440) break;
+      chips.push({ x: cx0, y: cy0, w: cw, h: chipH, name: names[a] });
+      cx0 += cw + gap;
+    }
+    var rows = Math.max(1, (rowY.length ? (chips.length ? (chips[chips.length - 1].y - 250) / (chipH + gap) + 1 : 1) : 1));
+    var panelH = Math.round(74 + rows * (chipH + gap) - 6);
+    var noteY = 210 + panelH + 22;
+    p.rr(28, 210, 824, panelH, 16, 'rgba(255,255,255,0.92)', 'rgba(203,213,225,0.9)', 1.4);
+    p.text('「' + RANKS[focusRank] + '」这一级：与「' + chain[focusRank] + '」同属' +
+      (focusRank === 0 ? '生物' : '「' + chain[focusRank - 1] + '」') + '的共有 ' + names.length + ' 个',
+      48, 232, { size: 13.5, weight: 700, color: '#2f4a63' });
+    p.text((rangeMode === 'junior' ? '当前范围：仅初中考点' : '当前范围：全部分类层级') + '　·　点名称可换成该类代表生物', 832, 232, { size: 11.5, weight: 500, color: '#95a5b6', align: 'right' });
+
+    /* 名称胶囊 */
+    for (var j = 0; j < chips.length; j++) {
+      var ch = chips[j];
+      var isCur = ch.name === chain[focusRank];
+      p.rr(ch.x, ch.y, ch.w, ch.h, 13, isCur ? 'rgba(37,99,235,0.14)' : 'rgba(248,250,252,0.95)', isCur ? '#2563eb' : 'rgba(180,196,212,0.9)', isCur ? 1.6 : 1.2);
+      p.text(ch.name, ch.x + ch.w / 2, ch.y + ch.h / 2 + 0.5, { size: 12.5, weight: 600, color: isCur ? '#1d4ed8' : '#41546b', align: 'center' });
+      chipRects.push({ x: ch.x, y: ch.y, w: ch.w, h: ch.h, name: ch.name });
+    }
+
+    /* 说明框 */
+    p.rr(28, noteY, 824, 116, 16, p.lin(28, noteY, 852, noteY + 116, [[0, 'rgba(244,250,255,0.95)'], [1, 'rgba(240,252,246,0.95)']]), 'rgba(190,214,226,0.9)', 1.4);
+    p.text('怎么读这张图', 48, noteY + 24, { size: 13.5, weight: 700, color: '#2f4a63' });
+    var lines = [
+      '① 从「界」到「种」一共 7 个等级，每一级都包含下一级的全部生物；卡片下的「同级 N 个」就是这一级的数量。',
+      '② 等级越低（越靠右），共同特征越多、亲缘关系越近、包含的种类越少；「种」是最基本的分类单位。',
+      '③ 同种生物一定能繁殖并产生可育后代；猫和狗同为哺乳纲，但不同属、不同种。'
+    ];
+    for (var m = 0; m < lines.length; m++) {
+      p.text(lines[m], 48, noteY + 52 + m * 24, { size: 12.5, weight: 500, color: '#4a6076' });
+    }
+  }
+
+  /* ---------- 命中 ---------- */
+  function hitTest(x, y) {
+    for (var i = 0; i < cardRects.length; i++) {
+      var r = cardRects[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return { kind: 'card', rank: r.rank };
+    }
+    for (var j = 0; j < chipRects.length; j++) {
+      var c = chipRects[j];
+      if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return { kind: 'chip', name: c.name };
+    }
+    return null;
+  }
+
+  function onPick(x, y) {
+    var hit = hitTest(x, y);
+    if (!hit) return;
+    if (hit.kind === 'card') {
+      focusRank = hit.rank;
+      return;
+    }
+    if (hit.kind === 'chip') {
+      var sp = currentSpecimen(); if (!sp) return;
+      var chain = chainOf(sp), list = filtered();
+      for (var i = 0; i < list.length; i++) {
+        var c = chainOf(list[i]), ok = true;
+        for (var r = 0; r < focusRank; r++) if (c[r] !== chain[r]) { ok = false; break; }
+        if (ok && c[focusRank] === hit.name) { selectSpecimen(list[i].id); return; }
+      }
+    }
+  }
+
+  /* ---------- 启动 ---------- */
+  var view = IJBio.scene(document.getElementById('cv'), {
+    onPick: onPick,
+    render: render
+  });
+
+  document.getElementById('btnMindmap').addEventListener('click', function () { viewMode = 'mindmap'; updateView(); });
+  document.getElementById('btnTable').addEventListener('click', function () { viewMode = 'table'; updateView(); });
+  document.getElementById('rangeSelect').addEventListener('change', function (e) {
+    rangeMode = e.target.value;
+    var list = filtered();
+    activeSpecimenId = list.length ? list[0].id : null;
+    focusRank = 0;
+    renderSpecimenBtns();
+    renderTable();
+    if (viewMode === 'table') updateView();
+    selectSpecimen(activeSpecimenId);
+  });
+
+  /* 默认选中桃树，读起来更熟悉 */
+  renderSpecimenBtns();
+  renderTable();
+  activeSpecimenId = 'peach';
+  selectSpecimen(activeSpecimenId);
+  updateView();
+  view.start();
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '生物分类有哪几个等级？每一个等级是怎么归入上一级的？',
+    guess: {
+      q: '先猜：分类等级从大到小依次是？',
+      options: [
+        '界、门、纲、目、科、属、种，等级越小，共同特征越多',
+        '种、属、科、目、纲、门、界，等级越小，生物种类越多',
+        '界、门、纲、目、科、属、种，七个等级包含的生物数量一样多'
+      ]
+    },
+    tip: '切换「思维导图 / 数据表格」和「仅初中考点 / 全部分类层级」，再点物种按钮或节点，记录它的归属路径。',
+    record: {
+      cols: ['范围', '物种', '所属类群（门 · 纲 · 目）'],
+      get: function () {
+        var sp = null;
+        for (var i = 0; i < SPECIMENS.length; i++) {
+          if (SPECIMENS[i].id === activeSpecimenId) { sp = SPECIMENS[i]; break; }
+        }
+        return [rangeMode === 'junior' ? '仅初中考点' : '全部层级',
+                sp ? sp.name : '未选择',
+                sp ? [(sp.phylum || '—'), (sp['class'] || '—'), (sp.order || '—')].join(' · ') : '—'];
+      }
+    },
+    conclude: {
+      q: '关于生物分类，下列说法正确的是？',
+      options: [
+        '七个等级：界、门、纲、目、科、属、种；等级越低，共同特征越多、亲缘关系越近、包含种类越少',
+        '七个等级中「种」包含的生物最多',
+        '同属的生物一定同种，同种的生物不一定同属'
+      ],
+      answer: 0,
+      hint: '选几个物种，看它们的「门、纲、目」有几级重合：越往下重合的等级越多。',
+      law: '生物分类等级由大到小为：界、门、纲、目、科、属、种。等级越低，包含的生物种类越少，它们之间的共同特征越多、亲缘关系越近；同种生物的亲缘关系最近，能繁殖并产生可育后代。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
