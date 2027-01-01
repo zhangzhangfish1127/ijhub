@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>人体消化系统 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .info-panel {
+    margin: 10px 0 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--ink-2);
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+    flex-shrink: 0;
+  }
+  .info-panel.show { display: block; }
+  .info-panel h3 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-panel h3 .close-x {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: normal;
+    padding: 0 6px;
+    line-height: 1;
+  }
+  .info-panel h3 .close-x:hover { color: var(--danger); }
+  .info-panel p {
+    margin: 0;
+    line-height: 1.8;
+    font-size: 13px;
+    text-indent: 2em;
+    color: var(--ink-2);
+  }
+  .info-panel .meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    text-indent: 0;
+    line-height: 1.6;
+  }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>人体消化系统</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>营养物质</th><th>开始消化部位</th><th>最终消化产物</th></tr></thead>
+    <tbody>
+      <tr data-id="starch"><td>淀粉 (馒头)</td><td>口腔</td><td>葡萄糖</td></tr>
+      <tr data-id="protein"><td>蛋白质 (瘦肉)</td><td>胃</td><td>氨基酸</td></tr>
+      <tr data-id="fat"><td>脂肪 (肥肉)</td><td>小肠</td><td>甘油+脂肪酸</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <div class="row">
+    <label style="margin:0;font-weight:bold;">选择食物：</label>
+  </div>
+  <div class="row">
+    <input type="radio" name="foodType" id="typeStarch" value="starch" checked>
+    <label for="typeStarch" style="margin:0;">淀粉类 (馒头)</label>
+  </div>
+  <div class="row">
+    <input type="radio" name="foodType" id="typeProtein" value="protein">
+    <label for="typeProtein" style="margin:0;">蛋白质类 (瘦肉)</label>
+  </div>
+  <div class="row">
+    <input type="radio" name="foodType" id="typeFat" value="fat">
+    <label for="typeFat" style="margin:0;">脂肪类 (肥肉)</label>
+  </div>
+
+  <div class="row" style="margin-top:12px;">
+    <input type="checkbox" id="labelToggle" checked>
+    <label for="labelToggle" style="margin:0;">显示器官名称</label>
+  </div>
+
+  <button id="playBtn">暂停</button>
+  <button id="resetBtn" class="secondary">重新演示</button>
+
+  <div class="readout" id="readout" aria-live="polite"></div>
+  <div class="nav-hint">点击画布中的器官查看详细功能</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="人体消化系统示意：食物沿消化道移动，可点击各器官查看消化功能" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">淀粉从口腔开始消化，蛋白质从胃开始，脂肪在小肠开始，最终都在小肠被彻底分解。</p>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <h3><span id="infoTitle"></span><span class="close-x" id="infoClose">×</span></h3>
+    <p id="infoBody"></p>
+    <div class="meta" id="infoMeta"></div>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var INFO = {
+    mouth: {
+      title: '口腔',
+      meta: '消化道的起始部位',
+      desc: '口腔内有牙齿、舌和唾液腺导管的开口。牙齿的咀嚼和舌的搅拌，能使食物与唾液充分混合；唾液中含有唾液淀粉酶，能将部分淀粉分解为麦芽糖。所以，我们吃馒头时，越嚼越觉得有甜味。'
+    },
+    stomach: {
+      title: '胃',
+      meta: '消化道最膨大的部分',
+      desc: '胃呈囊状，能暂时储存食物。胃壁内有胃腺，分泌胃液。胃液呈强酸性，含有盐酸和蛋白酶，能初步消化蛋白质。胃壁的肌肉层发达，能收缩蠕动，将食物与胃液充分混合，形成食糜。'
+    },
+    liver: {
+      title: '肝脏',
+      meta: '人体最大的消化腺',
+      desc: '肝脏是人体最大的消化腺，分泌胆汁。胆汁不含消化酶，但能乳化脂肪，将脂肪颗粒变成微小的脂肪微粒，增加脂肪与消化酶的接触面积，有利于脂肪的消化。胆汁储存在胆囊中，经胆管流入小肠。'
+    },
+    esophagus: {
+      title: '食道（食管）',
+      meta: '连接咽与胃 · 只运送不消化',
+      desc: '食道是一条肌肉质的管道，长约 25 厘米，上接口咽、下接胃的贲门。食道的肌肉会一节节收缩（蠕动），把食物团从咽部推送到胃里。食道内壁没有消化腺，不分泌消化酶，所以食物在食道里基本不发生消化。'
+    },
+    pancreas: {
+      title: '胰腺',
+      meta: '胃后面的长条形腺体 · 分泌胰液',
+      desc: '胰腺横卧在胃的后方，既是消化腺，又能分泌胰岛素调节血糖。它分泌的胰液中含有消化糖类、蛋白质和脂肪的多种酶，经胰管流入十二指肠，是消化能力最强的一种消化液。'
+    },
+    smallIntestine: {
+      title: '小肠',
+      meta: '消化和吸收的主要场所',
+      desc: '小肠很长，内表面有环形皱襞和小肠绒毛，大大增加了消化和吸收的面积。小肠内有肠液、胰液和胆汁，含有消化糖类、蛋白质和脂肪的多种酶。在这里，营养物质被彻底分解为可以被吸收的小分子物质（如葡萄糖、氨基酸、甘油和脂肪酸），并透过小肠绒毛壁进入毛细血管。'
+    },
+    largeIntestine: {
+      title: '大肠',
+      meta: '吸收水分，形成粪便',
+      desc: '大肠的起始部位叫盲肠，盲肠上连着一条细小的阑尾。大肠没有消化功能，主要是吸收部分水分、无机盐和维生素，将食物残渣形成粪便，通过肛门排出体外。'
+    }
+  };
+
+  var progress = 0;          /* 0~100 */
+  var foodType = 'starch';
+  var playing = true;
+  var showLabel = true;
+  var activeSelection = null;
+  var timeAcc = 0;
+
+  var panel = document.getElementById('infoPanel');
+  var infoTitle = document.getElementById('infoTitle');
+  var infoBody = document.getElementById('infoBody');
+  var infoMeta = document.getElementById('infoMeta');
+  var readout = document.getElementById('readout');
+
+  /* ---------- 消化道路径（按器官分段，分段进度与记录表一致） ---------- */
+  var SEGS = [
+    { id: 'mouth', f0: 0.00, f1: 0.10, pts: [[440, 66], [440, 84], [441, 96]] },
+    { id: 'esophagus', f0: 0.10, f1: 0.25, pts: [[441, 96], [444, 150], [462, 198], [486, 220]] },
+    { id: 'stomach', f0: 0.25, f1: 0.45, pts: [[488, 224], [508, 246], [530, 268], [548, 244], [534, 226], [506, 258], [516, 286], [498, 296]] },
+    { id: 'small', f0: 0.45, f1: 0.85, pts: [[502, 306], [488, 326], [494, 346], [526, 354], [560, 346], [566, 360], [470, 354], [378, 358], [360, 380], [554, 392], [570, 410], [374, 426], [362, 446], [556, 458], [570, 470], [470, 466], [370, 472], [332, 470]] },
+    { id: 'large', f0: 0.85, f1: 1.00, pts: [[326, 472], [314, 408], [312, 356], [330, 336], [406, 328], [502, 326], [576, 332], [612, 346], [618, 412], [620, 464], [598, 490], [536, 496], [470, 502], [458, 524], [452, 538]] }
+  ];
+  SEGS.forEach(function (s) {
+    s.cum = [0];
+    for (var i = 1; i < s.pts.length; i++) {
+      s.cum.push(s.cum[i - 1] + Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]));
+    }
+    s.len = s.cum[s.cum.length - 1];
+  });
+
+  function segAt(prog) {
+    var t = Math.max(0, Math.min(1, prog / 100));
+    for (var i = 0; i < SEGS.length; i++) if (t >= SEGS[i].f0 && t <= SEGS[i].f1) return SEGS[i];
+    return SEGS[SEGS.length - 1];
+  }
+  function posAt(prog) {
+    var s = segAt(prog);
+    var t = (Math.max(0, Math.min(1, prog / 100)) - s.f0) / (s.f1 - s.f0);
+    var d = t * s.len, i = 1;
+    while (i < s.cum.length - 1 && s.cum[i] < d) i++;
+    var k = (d - s.cum[i - 1]) / Math.max(0.001, s.cum[i] - s.cum[i - 1]);
+    var a = s.pts[i - 1], b = s.pts[i];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, s.id, t];
+  }
+
+  var ORGAN_NAME = { mouth: '口腔', esophagus: '食道', stomach: '胃', small: '小肠', large: '大肠' };
+
+  /* ---------- 消化液说明（按食物类型） ---------- */
+  var DIGEST = {
+    starch: {
+      mouth: '唾液淀粉酶：淀粉 → 麦芽糖',
+      small: '肠液、胰液：麦芽糖 → 葡萄糖',
+      large: '基本不再消化，只吸收少量水分'
+    },
+    protein: {
+      stomach: '胃蛋白酶：蛋白质 → 多肽',
+      small: '肠液、胰液：多肽 → 氨基酸',
+      large: '基本不再消化'
+    },
+    fat: {
+      small: '胆汁先乳化脂肪，肠液、胰液把它分解为甘油 + 脂肪酸',
+      large: '基本不再消化'
+    }
+  };
+
+  /* ---------- 图形 ---------- */
+  var TORSO = [[412, 114], [336, 146], [296, 232], [278, 360], [274, 498], [332, 534], [440, 540], [548, 534], [606, 498], [602, 360], [584, 232], [544, 146], [468, 114]];
+  var STOMACH = [[488, 220], [520, 204], [556, 210], [574, 244], [570, 284], [540, 306], [508, 304], [492, 282], [486, 252]];
+  var LIVER = [[274, 190], [304, 148], [368, 134], [422, 140], [440, 164], [434, 204], [400, 230], [350, 234], [300, 222], [276, 208]];
+  var SMALL_PATH = [[502, 306], [488, 326], [494, 346], [526, 354], [560, 346], [566, 360], [470, 354], [378, 358], [360, 380], [554, 392], [570, 410], [374, 426], [362, 446], [556, 458], [570, 470], [470, 466], [370, 472], [332, 470]];
+  var LARGE_PATH = [[326, 472], [314, 408], [312, 356], [330, 336], [406, 328], [502, 326], [576, 332], [612, 346], [618, 412], [620, 464], [598, 490], [536, 496], [470, 502], [458, 524], [452, 538]];
+
+  /* 吸收粒子 */
+  var absParticles = [];
+  function spawnAbsorb(x, y) {
+    if (absParticles.length > 70) return;
+    absParticles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 26, vy: -12 - Math.random() * 26, life: 1, r: 1.6 + Math.random() * 1.6, hue: Math.random() < 0.5 ? '#f2b84b' : '#7fbde0' });
+  }
+
+  function drawTorso(p) {
+    p.path(TORSO, true, p.lin(300, 120, 600, 540, [[0, '#fffaf6'], [1, '#f8ecdf']]), '#e0cbb9', 2, true);
+    /* 颈 */
+    p.rr(418, 86, 44, 40, 14, '#fdf1e6', '#e0cbb9', 2);
+    /* 头 */
+    p.ell(440, 50, 40, 46, p.lin(405, 10, 480, 96, [[0, '#fff8f2'], [1, '#fbe8d8']]), '#e0cbb9', 2);
+    /* 口腔 */
+    p.rr(424, 58, 34, 18, 9, '#8d4b4b', '#6d3535', 1.4);
+    p.ell(440, 67, 11, 5, '#b96b6b');
+    /* 牙齿 */
+    for (var i = 0; i < 4; i++) p.rr(428 + i * 7, 60, 5, 6, 2, 'rgba(255,255,255,0.95)');
+  }
+
+  function drawEsophagus(p) {
+    p.tube([[441, 96], [444, 150], [462, 198], [486, 220]], 16, '#c98b74', '#f7dccb');
+    /* 食管搏动纹理 */
+    for (var i = 0; i < 4; i++) {
+      var y = 116 + i * 26;
+      p.line(437, y, 447, y + 8, 'rgba(201,139,116,0.45)', 1.6);
+    }
+  }
+
+  function drawStomach(p) {
+    p.shadow('rgba(180,110,70,0.18)', 14, 5);
+    p.path(STOMACH, true, p.lin(500, 210, 566, 306, [[0, '#ffd9b0'], [0.55, '#f7bf8b'], [1, '#e8a273']]), '#c07a52', 2.2, true);
+    p.noShadow();
+    /* 胃黏膜皱襞 */
+    p.save();
+    p.path(STOMACH, true, null, null);
+    p.ctx.clip();
+    for (var i = 0; i < 3; i++) {
+      p.path([[494, 238 + i * 20], [522, 226 + i * 18], [552, 238 + i * 18], [568, 254 + i * 18]], false, null, 'rgba(190,110,70,0.35)', 1.8, true);
+    }
+    p.ell(524, 228, 14, 8, 'rgba(255,255,255,0.55)', null, 0, -0.4);
+    p.restore();
+  }
+
+  function drawLiver(p) {
+    p.path(LIVER, true, p.lin(310, 150, 470, 250, [[0, '#c47a63'], [0.6, '#ab5d4a'], [1, '#95493a']]), '#7e3d30', 2, true);
+    /* 肝叶分界 */
+    p.path([[366, 140], [372, 186], [384, 232]], false, null, 'rgba(255,220,200,0.45)', 2.2, true);
+    p.ell(326, 176, 22, 12, 'rgba(255,255,255,0.25)', null, 0, -0.4);
+    /* 胆囊 */
+    p.path([[418, 238], [436, 246], [434, 262], [418, 260], [408, 248]], true, p.lin(430, 250, 458, 274, [[0, '#9fce7e'], [1, '#6ba34f']]), '#4d7c37', 1.6, true);
+  }
+
+  function drawPancreas(p) {
+    p.path([[450, 296], [482, 286], [526, 292], [552, 304], [544, 316], [502, 310], [464, 312]], true, p.lin(452, 290, 550, 312, [[0, '#f7dc8c'], [1, '#e5c060']]), '#b99a34', 1.6, true);
+    p.dot(514, 300, 2, 'rgba(185,154,52,0.6)');
+    p.dot(492, 306, 1.6, 'rgba(185,154,52,0.6)');
+  }
+
+  function drawSmallIntestine(p) {
+    p.path(SMALL_PATH, false, null, 'rgba(168,112,84,0.9)', 20, true);
+    p.path(SMALL_PATH, false, null, p.lin(360, 350, 560, 470, [[0, '#f7d8bd'], [0.5, '#efc2a1'], [1, '#e2ae8b']]), 15, true);
+    p.path(SMALL_PATH, false, null, 'rgba(255,255,255,0.5)', 3, true);
+  }
+
+  function drawLargeIntestine(p) {
+    p.path(LARGE_PATH, false, null, 'rgba(150,104,78,0.9)', 26, true);
+    p.path(LARGE_PATH, false, null, p.lin(310, 300, 620, 520, [[0, '#f4d6b4'], [0.5, '#e8bd93'], [1, '#d9a877']]), 21, true);
+    /* 结肠袋 */
+    for (var i = 1; i < LARGE_PATH.length; i++) {
+      var a = LARGE_PATH[i - 1], b = LARGE_PATH[i];
+      var n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 26));
+      for (var k = 0; k < n; k++) {
+        var x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n;
+        p.dot(x, y, 2.4, 'rgba(160,110,78,0.35)');
+      }
+    }
+    /* 阑尾 */
+    p.path([[318, 474], [306, 492], [300, 506]], false, null, '#d9a877', 7, true);
+  }
+
+  function drawBolus(p) {
+    var pos = posAt(progress);
+    var x = pos[0], y = pos[1];
+    var r = pos[2] === 'mouth' ? 7 : (pos[2] === 'stomach' ? 11 : 8);
+    p.circ(x, y, r + 3, 'rgba(255,255,255,0.55)');
+    p.circ(x, y, r, foodType === 'starch' ? '#e8c479' : (foodType === 'protein' ? '#d98b7a' : '#e6d28a'), 'rgba(120,80,40,0.55)', 1.4);
+    p.circ(x - r * 0.3, y - r * 0.35, r * 0.34, 'rgba(255,255,255,0.6)');
+
+    /* 当前消化液提示 */
+    var note = (DIGEST[foodType] && DIGEST[foodType][pos[2]]) || '';
+    if (pos[2] === 'large') note = DIGEST[foodType].large || note;
+    if (note) {
+      var tx = x + (x > 470 ? -14 : 14), ty = y - 30;
+      var w = p.measure(note, 12.5, 600) + 22;
+      p.rr(x > 470 ? tx - w : tx, ty - 15, w, 30, 15, 'rgba(255,255,255,0.94)', 'rgba(190,150,90,0.65)', 1.2);
+      p.text(note, x > 470 ? tx - w + w / 2 : tx + w / 2, ty, { size: 12.5, weight: 600, color: '#8a6122', align: 'center' });
+    }
+  }
+
+  function drawAbsorb(p) {
+    for (var i = absParticles.length - 1; i >= 0; i--) {
+      var q = absParticles[i];
+      q.x += q.vx * 0.016; q.y += q.vy * 0.016; q.life -= 0.012;
+      if (q.life <= 0) { absParticles.splice(i, 1); continue; }
+      p.save();
+      p.ctx.globalAlpha = Math.max(0, q.life);
+      p.circ(q.x, q.y, q.r, q.hue);
+      p.restore();
+    }
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render(p) {
+    drawTorso(p);
+    drawEsophagus(p);
+    drawStomach(p);
+    drawLiver(p);
+    drawPancreas(p);
+    drawSmallIntestine(p);
+    drawLargeIntestine(p);
+    drawAbsorb(p);
+    drawBolus(p);
+
+    var pos = posAt(progress);
+    var organ = ORGAN_NAME[pos[2]];
+
+    /* 当前器官高亮 */
+    var hl = null;
+    if (pos[2] === 'mouth') hl = [[440, 66, 26]];
+    if (pos[2] === 'stomach') { p.path(STOMACH, true, 'rgba(255,214,140,0.22)', null, 0, true); }
+    if (pos[2] === 'small') { p.path(SMALL_PATH, false, null, 'rgba(255,196,110,0.55)', 22, true); p.path(SMALL_PATH, false, null, null, 0, true); }
+    if (pos[2] === 'large') { p.path(LARGE_PATH, false, null, 'rgba(255,196,110,0.45)', 28, true); }
+    void hl;
+
+    /* 状态标牌 */
+    p.rr(26, 24, 210, 42, 12, 'rgba(255,249,238,0.96)', 'rgba(214,175,110,0.75)', 1.3);
+    p.text('当前：' + organ, 40, 45, { size: 15.5, weight: 700, color: '#8a6122' });
+    p.text('进度 ' + progress.toFixed(0) + '%', 226, 45, { size: 13, weight: 600, color: '#a08558', align: 'right' });
+
+    /* 器官标注 */
+    if (showLabel) {
+      var c = function (id) { return activeSelection === id ? '#1d4ed8' : '#41546b'; };
+      var w = function (id) { return activeSelection === id ? 700 : 600; };
+      p.callout('口腔', 428, 66, 300, 54, { side: 'l', color: c('mouth'), size: 13, weight: w('mouth') });
+      p.callout('食道', 461, 150, 656, 138, { side: 'r', color: c('esophagus'), size: 13, weight: w('esophagus') });
+      p.callout('肝脏', 320, 190, 210, 214, { side: 'l', color: c('liver'), size: 13, weight: w('liver') });
+      p.callout('胃', 566, 246, 700, 226, { side: 'r', color: c('stomach'), size: 13, weight: w('stomach') });
+      p.callout('胰腺', 540, 302, 700, 306, { side: 'r', color: c('pancreas'), size: 13, weight: w('pancreas') });
+      p.callout('小肠', 562, 400, 720, 404, { side: 'r', color: c('smallIntestine'), size: 13, weight: w('smallIntestine') });
+      p.callout('大肠', 306, 420, 190, 430, { side: 'l', color: c('largeIntestine'), size: 13, weight: w('largeIntestine') });
+    }
+    if (activeSelection) {
+      if (activeSelection === 'mouth') p.circ(440, 66, 30, null, '#2563eb', 2.4);
+      if (activeSelection === 'stomach') p.path(STOMACH, true, null, '#2563eb', 2.6, true);
+      if (activeSelection === 'liver') p.path(LIVER, true, null, '#2563eb', 2.6, true);
+      if (activeSelection === 'smallIntestine') p.path(SMALL_PATH, false, null, '#2563eb', 24, true);
+      if (activeSelection === 'largeIntestine') p.path(LARGE_PATH, false, null, '#2563eb', 30, true);
+    }
+  }
+
+  /* ---------- 命中检测 ---------- */
+  function inPoly(x, y, pts) {
+    var inside = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function nearPath(x, y, pts, tol) {
+    for (var i = 1; i < pts.length; i++) {
+      var ax = pts[i - 1][0], ay = pts[i - 1][1], bx = pts[i][0], by = pts[i][1];
+      var dx = bx - ax, dy = by - ay;
+      var t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      var px = ax + dx * t, py = ay + dy * t;
+      if (Math.hypot(x - px, y - py) <= tol) return true;
+    }
+    return false;
+  }
+  function hitTest(x, y) {
+    var dx = (x - 440) / 30, dy = (y - 66) / 22;
+    if (dx * dx + dy * dy <= 1) return 'mouth';
+    if (nearPath(x, y, [[441, 96], [444, 150], [462, 198], [486, 220]], 14)) return 'esophagus';
+    if (inPoly(x, y, STOMACH)) return 'stomach';
+    if (inPoly(x, y, LIVER)) return 'liver';
+    if (inPoly(x, y, [[444, 290], [482, 282], [528, 288], [556, 302], [548, 320], [500, 314], [460, 316]])) return 'pancreas';
+    if (nearPath(x, y, SMALL_PATH, 13)) return 'smallIntestine';
+    if (nearPath(x, y, LARGE_PATH, 18)) return 'largeIntestine';
+    return null;
+  }
+
+  /* ---------- 交互 ---------- */
+  function selectOrgan(id) {
+    if (!id || !INFO[id]) {
+      activeSelection = null;
+      panel.classList.remove('show');
+      return;
+    }
+    activeSelection = id;
+    infoTitle.textContent = INFO[id].title;
+    infoBody.textContent = INFO[id].desc;
+    infoMeta.textContent = INFO[id].meta;
+    panel.classList.add('show');
+  }
+
+  function updateReadout() {
+    var pos = posAt(progress);
+    var organ = ORGAN_NAME[pos[2]];
+    var note = (DIGEST[foodType] && DIGEST[foodType][pos[2]]) || '';
+    readout.innerHTML = '食物：<b>' + (foodType === 'starch' ? '淀粉（馒头）' : foodType === 'protein' ? '蛋白质（瘦肉）' : '脂肪（肥肉）') +
+      '</b><br>当前位置：<b>' + organ + '</b>　进度 ' + progress.toFixed(0) + '%<br>' +
+      (note ? '<span style="color:var(--ink-2)">' + note + '</span>' : '');
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('active', rows[i].getAttribute('data-id') === foodType);
+  }
+
+  var view = IJBio.scene(document.getElementById('cv'), {
+    zoomable: true,
+    onPick: function (x, y) { selectOrgan(hitTest(x, y)); },
+    render: render,
+    update: function (dt) {
+      if (!playing) return;
+      timeAcc += dt;
+      progress += dt * 3.4;
+      if (progress > 100) progress = 100;
+      if (progress >= 100 && timeAcc > 1.2) { progress = 0; timeAcc = 0; }
+      var pos = posAt(progress);
+      if (pos[2] === 'small' && Math.random() < 0.5) spawnAbsorb(pos[0] + (Math.random() - 0.5) * 14, pos[1] + (Math.random() - 0.5) * 14);
+      if (pos[2] === 'mouth' && Math.random() < 0.25) spawnAbsorb(pos[0] + 8, pos[1] + 8);
+      if (pos[2] === 'stomach' && Math.random() < 0.3) spawnAbsorb(pos[0] + (Math.random() - 0.5) * 16, pos[1] + (Math.random() - 0.5) * 16);
+    }
+  });
+  view.start();
+
+  var lastPct = -1;
+  (function tick() {
+    var pct = Math.round(progress);
+    if (pct !== lastPct) { lastPct = pct; updateReadout(); }
+    requestAnimationFrame(tick);
+  })();
+
+  /* ---------- 控件 ---------- */
+  var radios = document.querySelectorAll('input[name="foodType"]');
+  for (var i = 0; i < radios.length; i++) {
+    radios[i].addEventListener('change', function (e) {
+      foodType = e.target.value;
+      progress = 0; timeAcc = 0;
+      updateReadout();
+    });
+  }
+  document.getElementById('labelToggle').addEventListener('change', function (e) { showLabel = e.target.checked; });
+  document.getElementById('playBtn').addEventListener('click', function () {
+    playing = !playing;
+    this.textContent = playing ? '暂停' : '播放';
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    progress = 0; timeAcc = 0; absParticles.length = 0;
+    view.resetView();
+    updateReadout();
+  });
+  document.getElementById('infoClose').addEventListener('click', function () { selectOrgan(null); });
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '食物中的淀粉、蛋白质、脂肪分别从哪里开始被消化？最终产物是什么？',
+    guess: {
+      q: '先猜：淀粉、蛋白质、脂肪被彻底消化的主要场所是？',
+      options: [
+        '都在小肠里被彻底分解，淀粉→葡萄糖、蛋白质→氨基酸、脂肪→甘油和脂肪酸',
+        '淀粉在口腔就被彻底分解成葡萄糖',
+        '蛋白质在食道里被分解'
+      ]
+    },
+    tip: '切换「淀粉类 / 蛋白质类 / 脂肪类」，播放或暂停动画，在不同位置点击器官查看功能，记录当前器官和作用。',
+    record: {
+      cols: ['食物', '进度/%', '当前所在器官'],
+      get: function () {
+        var t = progress / 100;
+        var organ = t < 0.12 ? '口腔' : t < 0.25 ? '食道' : t < 0.45 ? '胃' : t < 0.85 ? '小肠' : '大肠';
+        var food = foodType === 'starch' ? '淀粉（馒头）' : (foodType === 'protein' ? '蛋白质（瘦肉）' : '脂肪（肥肉）');
+        return [food, progress.toFixed(0), organ];
+      }
+    },
+    conclude: {
+      q: '淀粉、蛋白质、脂肪的消化过程是？',
+      options: [
+        '淀粉从口腔开始（唾液淀粉酶→麦芽糖），蛋白质从胃开始（胃蛋白酶），脂肪在小肠开始（胆汁乳化、肠液胰液分解）；三者都在小肠被彻底分解',
+        '三种物质都只在胃里被消化',
+        '淀粉在小肠才开始消化，蛋白质在口腔开始消化'
+      ],
+      answer: 0,
+      hint: '分别选淀粉、蛋白质、脂肪各播放一遍，看「当前所在器官」这一列第一次变化发生在哪里。',
+      law: '口腔：唾液淀粉酶把部分淀粉分解成麦芽糖；胃：胃蛋白酶初步消化蛋白质；小肠：肠液、胰液、胆汁共同作用，淀粉→葡萄糖、蛋白质→氨基酸、脂肪→甘油和脂肪酸，是消化吸收的主要场所。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
