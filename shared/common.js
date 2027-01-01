@@ -370,7 +370,11 @@
       el.className = 'sidebar-stats';
       side.appendChild(el);
     }
-    el.innerHTML = '当前在线 <b>' + data.online + '</b> 人 · 今日访问 <b>' + data.today + '</b> 人';
+    var html = '当前在线 <b>' + data.online + '</b> 人 · 今日访问 <b>' + data.today + '</b> 人';
+    if (typeof data.todayYou === 'number' && data.todayYou > 0) {
+      html += '<br>你是今日第 <b>' + data.todayYou + '</b> 人';
+    }
+    el.innerHTML = html;
   }
 
   function ping() {
