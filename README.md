@@ -78,7 +78,7 @@
 - **渲染**：HTML5 Canvas 2D（绝大多数实验）+ WebGL / three.js r147（太阳系、地球自转、月相、四季 4 个 3D 场景，程序化生成纹理，不依赖外部图片）
 - **语言**：原生 JavaScript（ES5 风格，IIFE 包裹，不使用 ES Module）与原生 CSS
 - **样式**：CSS 自定义属性统一管理设计变量（`--bg` `--panel` `--ink` `--brand` `--line` 等），明暗与色觉方案通过根元素属性切换
-- **后端**：两个 Cloudflare Pages Function —— `functions/api/sync.js` 为本地学习记录的导出文件提供加密与签名校验；`functions/api/stats.js` 统计并返回「当前在线 / 今日访问」人数（依赖 D1 绑定 `DB`）
+- **后端**：两个 Cloudflare Pages Function —— `functions/api/sync.js` 为本地学习记录的导出文件提供加密与签名校验；`functions/api/stats.js` 统计并返回「当前在线 / 今日访问」人数（按「IP（IPv6 归并 /64）+ User-Agent」组合去重，整体经 SHA-256 加盐哈希后入库、不存原始 IP / UA；依赖 D1 绑定 `DB`）
 - **部署**：Cloudflare Pages，无构建命令，直接发布仓库根目录
 
 ### 核心文件
@@ -93,7 +93,7 @@
 | `shared/canvas-theme.js` | Canvas 主题适配层：劫持 `getContext('2d')` 自动做深色亮度映射与色觉灰度处理，支持 `IJCanvas.bypass` 让夜空场景保持本色                                                             |
 | `shared/three.min.js`    | three.js r147（UMD 版，非 ES Module），供太阳系 3D 页面使用                                                                                                  |
 | `functions/api/sync.js`  | 记录导出 / 导入的加密与校验接口（密钥读取环境变量 `IJHUB_SECRET_KEY`）                                                                                                 |
-| `functions/api/stats.js` | 在线人数统计接口：`POST ?action=ping` 打卡、`GET` 读取，返回 `{ online, today, day }`（D1 绑定 `DB`，表自动创建）                                                                  |
+| `functions/api/stats.js` | 在线人数统计接口：`POST ?action=ping` 打卡、`GET` 读取，返回 `{ online, today, day }`；按「IP（`CF-Connecting-IP` → `X-Forwarded-For` → `X-Real-IP`，IPv6 归并 /64）+ User-Agent」哈希去重，不存原始 IP / UA；无 IP 时退回前端 visitor ID（D1 绑定 `DB`，表自动创建）                                                                  |
 | `PROGRESS.md`            | 页面改造进度、合并记录与待办清单                                                                                                                               |
 
 ### 目录结构
