@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../shared/new-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>心脏与血液循环 · 初中科学动态实验室</title>
+<link rel="stylesheet" href="../shared/style.css">
+<script>
+(function () {
+  try {
+    var root = document.documentElement;
+    var mode = localStorage.getItem('ijhub_mode') || 'auto';
+    var color = localStorage.getItem('colorTheme') || 'normal';
+    if (color !== 'normal') {
+      root.setAttribute('data-color-mode', 'on');
+    } else {
+      var dark = mode === 'dark' ||
+        (mode === 'auto' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) root.setAttribute('data-mode', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+
+<style>
+  #readout b { color: var(--brand-ink); }
+  .stage canvas { touch-action: none; }
+  .nav-hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .back svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主内容</a>
+<a class="back" href="../index.html" id="backLink"></a>
+<h1>心脏与血液循环</h1>
+
+<div class="lab">
+<aside class="lab-side">
+  <table class="case-table" id="caseTable">
+    <thead><tr><th>循环类型</th><th>起点</th><th>终点</th><th>血液变化</th></tr></thead>
+    <tbody>
+      <tr data-id="systemic"><td>体循环</td><td>左心室</td><td>右心房</td><td>动脉血 → 静脉血</td></tr>
+      <tr data-id="pulmonary"><td>肺循环</td><td>右心室</td><td>左心房</td><td>静脉血 → 动脉血</td></tr>
+    </tbody>
+  </table>
+
+  <h3>控制面板</h3>
+
+  <label>心率 = <span id="bpmVal">75</span> 次/分
+    <input type="range" id="bpmRange" min="40" max="150" value="75" step="1">
+  </label>
+
+  <div class="row"><input type="checkbox" id="labelToggle" checked><label for="labelToggle" style="margin:0">显示器官名称</label></div>
+  <div class="row"><input type="checkbox" id="valveToggle" checked><label for="valveToggle" style="margin:0">显示瓣膜动态</label></div>
+  <div class="row"><input type="checkbox" id="flowToggle" checked><label for="flowToggle" style="margin:0">显示血液流动</label></div>
+
+  <button id="playBtn">暂停</button>
+  <button id="resetBtn" class="secondary">重置视角</button>
+
+  <div class="readout" id="readout" aria-live="polite">
+    点击画布中的心脏腔室或器官<br>可以查看详细说明<br><br>
+    <b>提示：</b>观察血液流经肺部与全身时的颜色变化。
+  </div>
+  <div class="nav-hint">支持双指缩放与拖拽平移</div>
+</aside>
+
+<main id="main-content" class="lab-main" tabindex="-1">
+  <div class="stage">
+    <canvas id="cv" style="aspect-ratio:16/10" role="img" aria-label="心脏与血液循环示意：心脏四个腔室、肺部与全身毛细血管，血液流动方向与含氧量变化" aria-describedby="cvDesc"></canvas>
+    <p class="sr-only" id="cvDesc">体循环由左心室出发回到右心房，肺循环由右心室出发回到左心房，两者通过心脏连成一条完整循环。</p>
+  </div>
+</main>
+</div>
+
+<div class="site-footer">
+  作者：zhangzhangfish ·
+  <a href="../index.html#about">简介</a> ·
+  <a href="../feedback.html">反馈</a> ·
+  <a href="../support.html">支持我们</a>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/canvas-theme.js"></script>
+<script src="../shared/bio.js"></script>
+<script>
+(function () {
+  if (window.App) App.injectTopbar();
+  if (window.IJIcon) document.getElementById('backLink').innerHTML = IJIcon.svg('arrow-left', 15) + '<span>返回主页</span>';
+
+    var INFO = {
+    RA: { title: '右心房', desc: '接收来自全身的缺氧血（静脉血）。' },
+    RV: { title: '右心室', desc: '将缺氧血泵入肺动脉，送往肺部进行气体交换（肺循环的起点）。' },
+    LA: { title: '左心房', desc: '接收来自肺部富含氧气的血液（动脉血）。' },
+    LV: { title: '左心室', desc: '心脏最厚实的腔室，将富氧血泵入主动脉，送往全身（体循环的起点）。' },
+    Lung: { title: '肺部毛细血管', desc: '血液在此释放二氧化碳，吸收氧气。血液由暗蓝色的静脉血变为鲜红色的动脉血。' },
+    Body: { title: '全身毛细血管', desc: '血液在此把氧气和营养物质交给组织细胞，同时带走二氧化碳。血液由鲜红变为暗蓝色。' },
+    systemic: { title: '体循环路径', desc: '左心室 → 主动脉 → 各级动脉 → 全身毛细血管 → 各级静脉 → 上下腔静脉 → 右心房。' },
+    pulmonary: { title: '肺循环路径', desc: '右心室 → 肺动脉 → 肺部毛细血管 → 肺静脉 → 左心房。' }
+  };
+
+  var bpm = 75;
+  var playing = true;
+  var showLabel = true, showValve = true, showFlow = true;
+  var activeSelection = null;
+  var phase = 0;
+
+  var panel = null;
+  var readout = document.getElementById('readout');
+
+  /* ---------- 心脏几何 ---------- */
+  var HEART = [[440, 222], [494, 212], [520, 244], [526, 294], [514, 344], [480, 384], [440, 406], [400, 384], [366, 344], [354, 294], [360, 244], [386, 212]];
+  var CH = {
+    RA: { cx: 399, cy: 262, rx: 36, ry: 30 },
+    LA: { cx: 483, cy: 262, rx: 36, ry: 30 },
+    RV: { cx: 400, cy: 338, rx: 40, ry: 42 },
+    LV: { cx: 482, cy: 340, rx: 40, ry: 44 }
+  };
+  var LUNG_L = { cx: 208, cy: 152, rx: 86, ry: 90 };
+  var LUNG_R = { cx: 672, cy: 152, rx: 86, ry: 90 };
+  var BODY = { x: 320, y: 452, w: 240, h: 66 };
+
+  /* ---------- 血管路径（起点/终点都落在心壁或器官上） ---------- */
+  var PATH_PA = [[352, 344], [318, 332], [302, 292], [296, 246], [268, 208]];
+  var PATH_PA2 = [[298, 286], [360, 268], [440, 250], [540, 232], [600, 210]];
+  var PATH_PV = [[246, 214], [320, 218], [390, 232], [430, 246]];
+  var PATH_PV2 = [[612, 216], [566, 228], [520, 240], [500, 248]];
+  var PATH_AO = [[526, 332], [562, 348], [588, 384], [590, 434], [562, 460]];
+  var PATH_VC = [[336, 458], [282, 442], [240, 404], [214, 352], [202, 300], [206, 262], [232, 238], [300, 230], [352, 238]];
+
+  function polyLen(pts) {
+    var l = 0;
+    for (var i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return l;
+  }
+  function polyAt(pts, t) {
+    var total = polyLen(pts), d = Math.max(0, Math.min(1, t)) * total, acc = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (acc + seg >= d) {
+        var k = seg ? (d - acc) / seg : 0;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
+      }
+      acc += seg;
+    }
+    return pts[pts.length - 1];
+  }
+
+  /* ---------- 血流粒子 ---------- */
+  var FLOWS = [];
+  function addFlow(pts, color, n, speed, offset) {
+    var f = { pts: pts, color: color, dots: [], speed: speed };
+    for (var i = 0; i < n; i++) f.dots.push({ t: (i / n + offset) % 1, r: 2.5 + Math.random() * 1.1 });
+    FLOWS.push(f);
+  }
+  addFlow(PATH_PA, '#4a78c2', 5, 0.34, 0);
+  addFlow(PATH_PA2, '#4a78c2', 5, 0.3, 0.3);
+  addFlow(PATH_PV, '#dc4b58', 5, 0.32, 0.15);
+  addFlow(PATH_PV2, '#dc4b58', 5, 0.32, 0.6);
+  addFlow(PATH_AO, '#dc4b58', 9, 0.36, 0);
+  addFlow(PATH_VC, '#4a78c2', 9, 0.32, 0.4);
+
+  /* ---------- 肺 ---------- */
+  function drawLung(p, L, side) {
+    var pts = [];
+    for (var i = 0; i < 18; i++) {
+      var a = i / 18 * Math.PI * 2;
+      var wob = 1 + 0.05 * Math.sin(a * 3 + 0.4);
+      pts.push([L.cx + Math.cos(a) * L.rx * wob, L.cy + Math.sin(a) * L.ry * wob * (a > 0 && a < Math.PI ? 1 : 0.97)]);
+    }
+    p.shadow('rgba(190,110,120,0.18)', 14, 4);
+    p.path(pts, true, p.lin(L.cx - L.rx, L.cy - L.ry, L.cx + L.rx, L.cy + L.ry, [[0, '#fdeff1'], [0.5, '#f8d8dd'], [1, '#eebac4']]), null, 0, true);
+    p.noShadow();
+    p.path(pts, true, null, '#c8808d', 2.4, true);
+
+    /* 肺泡与毛细血管网 */
+    p.save();
+    p.path(pts, true, null, null); p.ctx.clip();
+    for (var k = 0; k < 3; k++) {
+      var yy = L.cy - 34 + k * 40;
+      p.path([[L.cx - L.rx, yy], [L.cx - L.rx * 0.4, yy + 12], [L.cx + L.rx * 0.4, yy - 10], [L.cx + L.rx, yy + 6]],
+        false, null, 'rgba(214,120,132,0.45)', 2, true);
+    }
+    for (var m = 0; m < 3; m++) {
+      var y2 = L.cy - 18 + m * 38;
+      p.path([[L.cx - L.rx, y2], [L.cx - L.rx * 0.3, y2 - 10], [L.cx + L.rx * 0.35, y2 + 12], [L.cx + L.rx, y2 - 4]],
+        false, null, 'rgba(110,150,205,0.4)', 2, true);
+    }
+    /* 支气管 */
+    var bx = side < 0 ? L.cx + L.rx * 0.72 : L.cx - L.rx * 0.72;
+    for (var t = 0; t < 3; t++) {
+      p.path([[bx, L.cy - L.ry * 0.62], [bx + side * -26 * (t + 1) * 0.5, L.cy - 24 + t * 26 - 6], [bx + side * -20, L.cy + 8 + t * 30]],
+        false, null, 'rgba(190,150,150,0.75)', 4 - t * 0.6, true);
+    }
+    p.restore();
+    /* 高光 */
+    p.ell(L.cx - L.rx * 0.35, L.cy - L.ry * 0.35, L.rx * 0.3, L.ry * 0.22, 'rgba(255,255,255,0.5)', null, 0, -0.4);
+  }
+
+  /* ---------- 全身毛细血管床 ---------- */
+  function drawBody(p) {
+    var B = BODY;
+    p.rr(B.x, B.y, B.w, B.h, 16, p.lin(B.x, B.y, B.x + B.w, B.y + B.h, [[0, '#fff6ea'], [1, '#f6e2cf']]), '#d8a878', 2);
+    p.save();
+    p.clipRR(B.x, B.y, B.w, B.h, 16);
+    /* 毛细血管网：左侧红、右侧蓝 */
+    for (var i = 0; i < 5; i++) {
+      var y = B.y + 10 + i * 12;
+      p.path([[B.x - 6, y + (i % 2 ? 6 : -4)], [B.x + 60, y + (i % 2 ? -8 : 8)], [B.x + 130, y + (i % 2 ? 4 : -4)], [B.x + B.w + 6, y + (i % 2 ? -6 : 6)]],
+        false, null, i % 2 ? 'rgba(200,110,120,0.4)' : 'rgba(110,145,200,0.4)', 2, true);
+    }
+    p.restore();
+    p.text('全身组织细胞', B.x + B.w / 2, B.y + B.h + 18, { size: 13, weight: 600, color: '#8a7259', align: 'center' });
+    /* 交换箭头 */
+    p.arrow(B.x + 62, B.y - 4, B.x + 62, B.y + 16, 'rgba(90,150,210,0.85)', 2, 7);
+    p.arrow(B.x + B.w - 62, B.y + 16, B.x + B.w - 62, B.y - 4, 'rgba(200,110,120,0.85)', 2, 7);
+  }
+
+  /* ---------- 心 ---------- */
+  function drawHeart(p) {
+    var E = Math.max(0, Math.sin(phase * Math.PI * 2));     /* 收缩强度 */
+    var F = Math.max(0, -Math.sin(phase * Math.PI * 2));    /* 舒张充盈 */
+    var grow = 1 + 0.02 * E;
+
+    p.save();
+    p.ctx.translate(440, 300); p.ctx.scale(grow, grow); p.ctx.translate(-440, -300);
+
+    /* 大血管根部（在心肌后面，画在 heart 之前更自然，这里补一小段接口） */
+    p.shadow('rgba(150,70,85,0.22)', 18, 6);
+    p.path(HEART, true, p.lin(360, 210, 520, 400, [[0, '#f6c3cb'], [0.45, '#e58b99'], [1, '#cd6b7d']]), '#b75d6f', 2.6, true);
+    p.noShadow();
+
+    /* 四个腔室 */
+    var chIds = ['RA', 'RV', 'LA', 'LV'];
+    for (var i = 0; i < 4; i++) {
+      var c = CH[chIds[i]];
+      var isV = chIds[i] === 'RV' || chIds[i] === 'LV';
+      var k = isV ? (1 - 0.05 * E) : (1 + 0.02 * E);
+      var sel = activeSelection === chIds[i];
+      var g = p.rad(c.cx - c.rx * 0.3, c.cy - c.ry * 0.4, 2, Math.max(c.rx, c.ry) * 1.3,
+        chIds[i] === 'RA' || chIds[i] === 'RV' ? [[0, '#9d536c'], [1, '#7c3753']] : [[0, '#c25a67'], [1, '#a23847']]);
+      p.ell(c.cx, c.cy, c.rx * k, c.ry * k, g, sel ? '#2563eb' : 'rgba(255,222,228,0.85)', sel ? 2.4 : 1.4);
+    }
+
+    /* 房室沟（心房与心室之间的肌肉带） */
+    p.rr(366, 288, 148, 10, 5, '#e8a3ad', '#c97583', 1.2);
+
+    /* 房间隔 / 室间隔 */
+    p.rect(435, 226, 10, 62, '#e8a3ad');
+    p.rr(435, 300, 10, 86, 5, '#e8a3ad', null, 0);
+
+    if (showValve) drawValves(p, E, F);
+    p.restore();
+  }
+
+  /* 房室瓣与动脉瓣：舒张期房室瓣开、动脉瓣关；收缩期相反 */
+  function drawValves(p, E, F) {
+    var openAV = 0.25 + 0.75 * F;      /* 0~1 开度 */
+    var openSL = 0.15 + 0.85 * E;
+    /* 右侧房室瓣（三尖瓣） */
+    avValve(p, 378, 422, openAV);
+    /* 左侧房室瓣（二尖瓣） */
+    avValve(p, 456, 508, openAV);
+  }
+  function avValve(p, x0, x1, open) {
+    var y = 294, mid = (x0 + x1) / 2, half = (x1 - x0) / 2;
+    var drop = 4 + 16 * (1 - open);
+    /* 两片瓣叶 */
+    for (var s = -1; s <= 1; s += 2) {
+      var hx = s < 0 ? x0 : x1;
+      p.path([[hx, y], [mid, y + drop], [mid, y + drop + 3], [hx + s * -2, y + 6]], true,
+        '#f7dfe3', '#c98d98', 1.1, true);
+      p.line(hx, y, mid - s * 1.5, y + 3 + drop, 'rgba(201,141,152,0.8)', 1);
+    }
+    void half;
+  }
+  function slValve(p, x, _unused, open) {
+    var y = 232;
+    for (var s = -1; s <= 1; s += 2) {
+      p.path([[x, y - 8], [x + s * (6 + 8 * (1 - open)), y], [x + s * (4 + 4 * (1 - open)), y + 6]], true,
+        '#f7dfe3', '#c98d98', 1.1, true);
+    }
+  }
+
+  /* ---------- 血管 ---------- */
+  function vessel(p, pts, w, kind) {
+    var outer = kind === 'a' ? 'rgba(176,58,74,0.95)' : 'rgba(62,100,166,0.95)';
+    var inner = kind === 'a' ? '#e2606c' : '#6a92d4';
+    p.path(pts, false, null, outer, w + 3.4, true);
+    p.path(pts, false, null, inner, w, true);
+    p.path(pts, false, null, 'rgba(255,255,255,0.35)', Math.max(1.4, w * 0.22), true);
+  }
+
+  /* ---------- 血流 ---------- */
+  function drawFlows(p, dt) {
+    for (var i = 0; i < FLOWS.length; i++) {
+      var f = FLOWS[i];
+      for (var j = 0; j < f.dots.length; j++) {
+        var d = f.dots[j];
+        if (playing) {
+          d.t += dt * f.speed * (bpm / 75);
+          if (d.t > 1) d.t -= 1;
+        }
+        var pt = polyAt(f.pts, d.t);
+        var fade = Math.min(1, Math.min(d.t, 1 - d.t) * 12 + 0.1);
+        p.save();
+        p.ctx.globalAlpha = fade;
+        p.circ(pt[0], pt[1], d.r, f.color);
+        p.circ(pt[0] - d.r * 0.3, pt[1] - d.r * 0.35, d.r * 0.4, 'rgba(255,255,255,0.7)');
+        p.restore();
+      }
+    }
+  }
+
+  /* ---------- 总渲染 ---------- */
+  function render(p, dt) {
+    /* 背景：身体淡淡的轮廓 */
+    p.ell(440, 280, 300, 250, 'rgba(236,244,250,0.5)');
+
+    drawLung(p, LUNG_L, -1);
+    drawLung(p, LUNG_R, 1);
+
+    /* 血管（心在后面遮挡） */
+    vessel(p, PATH_PA, 15, 'v');
+    vessel(p, PATH_PA2, 13, 'v');
+    vessel(p, PATH_PV, 12, 'a');
+    vessel(p, PATH_PV2, 12, 'a');
+    vessel(p, PATH_AO, 17, 'a');
+    p.path(PATH_VC, false, null, 'rgba(255,255,255,0.9)', 22, true);
+    vessel(p, PATH_VC, 17, 'v');
+
+    drawBody(p);
+    drawHeart(p);
+    if (showFlow) drawFlows(p, dt);
+
+    /* 状态标牌 */
+    var sys = activeSelection;
+    p.rr(440 - 86, 16, 172, 38, 12, 'rgba(255,246,247,0.96)', 'rgba(206,140,150,0.7)', 1.3);
+    p.text('心率 ' + bpm + ' 次/分', 440, 36, { size: 15, weight: 700, color: '#a44450', align: 'center' });
+
+    /* 器官与血管标注 */
+    if (showLabel) {
+      var c = function (id) { return activeSelection === id ? '#1d4ed8' : '#41546b'; };
+      var w = function (id) { return activeSelection === id ? 700 : 600; };
+      p.callout('肺', 126, 108, 106, 96, { side: 'l', color: c('Lung'), size: 13, weight: w('Lung') });
+      p.callout('肺动脉', 300, 302, 152, 288, { side: 'l', color: '#3b5f9e', size: 13 });
+      p.callout('肺静脉', 556, 226, 700, 300, { side: 'r', color: '#a8323c', size: 13 });
+      p.callout('主动脉', 588, 392, 700, 376, { side: 'r', color: '#a8323c', size: 13 });
+      p.callout('上下腔静脉', 248, 392, 150, 412, { side: 'l', color: '#3b5f9e', size: 13 });
+      /* 心脏四腔（小字，避免出圈） */
+      p.text('右心房', 399, 262, { size: 11.5, weight: 700, color: '#f2f4f4', align: 'center' });
+      p.text('右心室', 400, 338, { size: 11.5, weight: 700, color: '#f2f4f4', align: 'center' });
+      p.text('左心房', 483, 262, { size: 11.5, weight: 700, color: '#f2f4f4', align: 'center' });
+      p.text('左心室', 482, 340, { size: 11.5, weight: 700, color: '#f2f4f4', align: 'center' });
+    }
+    if (activeSelection === 'Lung') { p.ell(LUNG_L.cx, LUNG_L.cy, LUNG_L.rx + 6, LUNG_L.ry + 6, null, '#2563eb', 2.4); p.ell(LUNG_R.cx, LUNG_R.cy, LUNG_R.rx + 6, LUNG_R.ry + 6, null, '#2563eb', 2.4); }
+    if (activeSelection === 'Body') { p.rr(BODY.x - 4, BODY.y - 4, BODY.w + 8, BODY.h + 8, 18, null, '#2563eb', 2.6); }
+    if (activeSelection === 'systemic' || activeSelection === 'pulmonary') {
+      var isSys = activeSelection === 'systemic';
+      if (isSys) {
+        vessel(p, PATH_AO, 15, 'a'); vessel(p, PATH_VC, 17, 'v');
+        p.ctx.globalAlpha = 0.35;
+        vessel(p, PATH_PA, 15, 'v'); vessel(p, PATH_PV, 12, 'a');
+        p.ctx.globalAlpha = 1;
+      } else {
+        vessel(p, PATH_PA, 15, 'v'); vessel(p, PATH_PA2, 14, 'v'); vessel(p, PATH_PV, 12, 'a'); vessel(p, PATH_PV2, 12, 'a');
+        p.ctx.globalAlpha = 0.3;
+        vessel(p, PATH_AO, 15, 'a'); vessel(p, PATH_VC, 17, 'v');
+        p.ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  /* ---------- 命中检测 ---------- */
+  function inEll(x, y, cx, cy, rx, ry) { return Math.pow((x - cx) / rx, 2) + Math.pow((y - cy) / ry, 2) <= 1; }
+  function nearPt(x, y, pts, tol) {
+    for (var i = 1; i < pts.length; i++) {
+      var ax = pts[i - 1][0], ay = pts[i - 1][1], bx = pts[i][0], by = pts[i][1];
+      var dx = bx - ax, dy = by - ay;
+      var t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) <= tol) return true;
+    }
+    return false;
+  }
+  function hitTest(x, y) {
+    if (inEll(x, y, LUNG_L.cx, LUNG_L.cy, LUNG_L.rx, LUNG_L.ry) || inEll(x, y, LUNG_R.cx, LUNG_R.cy, LUNG_R.rx, LUNG_R.ry)) return 'Lung';
+    if (x > BODY.x && x < BODY.x + BODY.w && y > BODY.y && y < BODY.y + BODY.h) return 'Body';
+    if (inEll(x, y, CH.RA.cx, CH.RA.cy, CH.RA.rx, CH.RA.ry)) return 'RA';
+    if (inEll(x, y, CH.LA.cx, CH.LA.cy, CH.LA.rx, CH.LA.ry)) return 'LA';
+    if (inEll(x, y, CH.RV.cx, CH.RV.cy, CH.RV.rx, CH.RV.ry)) return 'RV';
+    if (inEll(x, y, CH.LV.cx, CH.LV.cy, CH.LV.rx, CH.LV.ry)) return 'LV';
+    if (nearPt(x, y, PATH_AO, 12) || nearPt(x, y, PATH_VC, 12)) return 'systemic';
+    if (nearPt(x, y, PATH_PA, 11) || nearPt(x, y, PATH_PV, 10)) return 'pulmonary';
+    return null;
+  }
+
+  /* ---------- 交互 ---------- */
+  function showInfo(id) {
+    var rows = document.querySelectorAll('#caseTable tbody tr');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.remove('active');
+    if (!id || !INFO[id]) {
+      activeSelection = null;
+      readout.innerHTML = '点击画布中的心脏腔室或器官<br>可以查看详细说明<br><br><b>提示：</b>观察血液流经肺部与全身时的颜色变化。';
+      return;
+    }
+    activeSelection = id;
+    var info = INFO[id];
+    var tr = document.querySelector('#caseTable tr[data-id="' + id + '"]');
+    if (tr) tr.classList.add('active');
+    readout.innerHTML = '<b>' + info.title + '</b><br>' + info.desc;
+  }
+
+  var view = IJBio.scene(document.getElementById('cv'), {
+    zoomable: true,
+    onPick: function (x, y) { showInfo(hitTest(x, y)); },
+    render: render,
+    update: function (dt) {
+      if (playing) phase = (phase + dt * bpm / 60) % 1;
+    }
+  });
+  view.start();
+
+  /* ---------- 控件 ---------- */
+  document.getElementById('bpmRange').addEventListener('input', function (e) {
+    bpm = parseInt(e.target.value, 10);
+    document.getElementById('bpmVal').textContent = bpm;
+  });
+  document.getElementById('labelToggle').addEventListener('change', function (e) { showLabel = e.target.checked; });
+  document.getElementById('valveToggle').addEventListener('change', function (e) { showValve = e.target.checked; });
+  document.getElementById('flowToggle').addEventListener('change', function (e) { showFlow = e.target.checked; });
+  document.getElementById('playBtn').addEventListener('click', function () {
+    playing = !playing;
+    this.textContent = playing ? '暂停' : '播放';
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    view.resetView();
+    showInfo(null);
+  });
+  if (panel) panel.style.display = 'none';
+
+  window.addEventListener('modechange', function () { try { view.redraw(); } catch (e) {} });
+  window.addEventListener('themechange', function () { try { view.redraw(); } catch (e) {} });
+
+    /* ---- 探究任务（双模式） ---- */
+  IJLab.init({
+    question: '血液在心脏里怎样流动？体循环和肺循环的起点、终点分别是什么？',
+    guess: {
+      q: '先猜：体循环和肺循环分别从哪个腔室开始？',
+      options: [
+        '体循环从左心室开始，回到右心房；肺循环从右心室开始，回到左心房',
+        '体循环从右心室开始，肺循环从左心室开始',
+        '两个循环都从左心房开始'
+      ]
+    },
+    tip: '调节心率，点击画布中的心腔、血管与器官查看说明，观察血液在肺部和全身的颜色变化。',
+    record: {
+      cols: ['心率/(次/分)', '查看的结构', '说明'],
+      get: function () {
+        var info = activeSelection ? INFO[activeSelection] : null;
+        if (!info) return [String(bpm), '未选择', '—'];
+        return [String(bpm), info.title, info.desc];
+      }
+    },
+    conclude: {
+      q: '体循环与肺循环的路径是？',
+      options: [
+        '体循环：左心室→主动脉→全身毛细血管→上下腔静脉→右心房（动脉血变静脉血）；肺循环：右心室→肺动脉→肺部毛细血管→肺静脉→左心房（静脉血变动脉血）',
+        '体循环：右心室→主动脉→右心房；肺循环：左心室→肺动脉→左心房',
+        '两个循环互不相通，血液只走其中一条'
+      ],
+      answer: 0,
+      hint: '点「左心室」「肺部毛细血管」「右心房」分别看说明，把路径串起来；再注意血液颜色在哪一段发生变化。',
+      law: '体循环：左心室 → 主动脉 → 全身毛细血管 → 上下腔静脉 → 右心房，动脉血变成静脉血；肺循环：右心室 → 肺动脉 → 肺部毛细血管 → 肺静脉 → 左心房，静脉血变成动脉血。两个循环同时进行、通过心脏连通。'
+    }
+  });
+})();
+</script>
+
+<script>if (window.IJVersion) IJVersion.render({ page: 2 });</script>
+</body>
+</html>
